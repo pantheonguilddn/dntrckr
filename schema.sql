@@ -193,7 +193,7 @@ CREATE TABLE IF NOT EXISTS guild_member_profiles (
   updated_at INTEGER NOT NULL DEFAULT 0
 );
 
--- Guild-wide forum. Photo data is resized client-side and stored as compact base64 JPEG text.
+-- Guild-wide forum. Photos are resized client-side; animated GIF bytes are stored in bounded chunks to respect D1 row-size limits.
 CREATE TABLE IF NOT EXISTS guild_forum_posts (
   id TEXT PRIMARY KEY,
   author_discord_id TEXT NOT NULL,
@@ -227,3 +227,12 @@ CREATE TABLE IF NOT EXISTS guild_forum_comments (
 );
 CREATE INDEX IF NOT EXISTS idx_guild_forum_comments_post ON guild_forum_comments(post_id, created_at);
 CREATE INDEX IF NOT EXISTS idx_guild_forum_comments_author ON guild_forum_comments(author_discord_id, created_at DESC);
+
+CREATE TABLE IF NOT EXISTS guild_forum_attachment_chunks (
+  attachment_kind TEXT NOT NULL CHECK (attachment_kind IN ('post','comment')),
+  attachment_id TEXT NOT NULL,
+  chunk_index INTEGER NOT NULL,
+  chunk_data BLOB NOT NULL,
+  PRIMARY KEY (attachment_kind, attachment_id, chunk_index)
+);
+CREATE INDEX IF NOT EXISTS idx_guild_forum_attachment_chunks_lookup ON guild_forum_attachment_chunks(attachment_kind, attachment_id, chunk_index);

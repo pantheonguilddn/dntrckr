@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Pantheon Tools v1.6.9-r52</title>
+    <title>Pantheon Tools v1.6.9-r54</title>
     <style>
         body {
             font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
@@ -4036,7 +4036,7 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
             </section>
             <section id="guild-forum-panel" class="guild-forum-panel" hidden>
                 <div class="guild-forum-toolbar">
-                    <div><div class="guild-forum-eyebrow">THE GUILD HALL · COMMUNITY THREADS</div><strong>Guild Forum</strong><small>Guild achievements, nest clears, screenshots, party calls, and discussions. Reply with text or photos to keep each thread together.</small></div>
+                    <div><div class="guild-forum-eyebrow">THE GUILD HALL · COMMUNITY THREADS</div><strong>Guild Forum</strong><small>Guild achievements, nest clears, screenshots, party calls, and discussions. Reply with text, photos, or animated GIFs to keep each thread together.</small></div>
                     <div class="guild-forum-toolbar-actions"><button type="button" class="btn btn-secondary" onclick="loadGuildForum(true)">Refresh</button><button type="button" class="btn btn-cloud" id="guild-forum-compose-toggle" onclick="toggleGuildForumComposer(true)">＋ New Post</button></div>
                 </div>
                 <div class="guild-forum-filters" id="guild-forum-filters">
@@ -4054,7 +4054,7 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
                         <div class="guild-forum-emoji-row" aria-label="Common emoji shortcuts. Select an emoji to insert it into your post.">
                           <button type="button" data-forum-emoji="😀" title="Grinning face">😀</button><button type="button" data-forum-emoji="😃" title="Smiling face">😃</button><button type="button" data-forum-emoji="😄" title="Smiling face with smiling eyes">😄</button><button type="button" data-forum-emoji="😁" title="Beaming face">😁</button><button type="button" data-forum-emoji="😆" title="Laughing face">😆</button><button type="button" data-forum-emoji="😂" title="Face with tears of joy">😂</button><button type="button" data-forum-emoji="🤣" title="Rolling on the floor laughing">🤣</button><button type="button" data-forum-emoji="😊" title="Smiling face">😊</button><button type="button" data-forum-emoji="🙂" title="Slightly smiling face">🙂</button><button type="button" data-forum-emoji="😉" title="Winking face">😉</button><button type="button" data-forum-emoji="😍" title="Heart eyes">😍</button><button type="button" data-forum-emoji="🥰" title="Smiling face with hearts">🥰</button><button type="button" data-forum-emoji="😘" title="Blowing a kiss">😘</button><button type="button" data-forum-emoji="😎" title="Cool face">😎</button><button type="button" data-forum-emoji="🤔" title="Thinking face">🤔</button><button type="button" data-forum-emoji="😭" title="Loudly crying face">😭</button><button type="button" data-forum-emoji="😅" title="Grinning face with sweat">😅</button><button type="button" data-forum-emoji="🥳" title="Partying face">🥳</button><button type="button" data-forum-emoji="👍" title="Thumbs up">👍</button><button type="button" data-forum-emoji="👎" title="Thumbs down">👎</button><button type="button" data-forum-emoji="👏" title="Clapping hands">👏</button><button type="button" data-forum-emoji="🙌" title="Raising hands">🙌</button><button type="button" data-forum-emoji="🙏" title="Folded hands">🙏</button><button type="button" data-forum-emoji="💪" title="Flexed biceps">💪</button><button type="button" data-forum-emoji="❤️" title="Red heart">❤️</button><button type="button" data-forum-emoji="💕" title="Two hearts">💕</button><button type="button" data-forum-emoji="💖" title="Sparkling heart">💖</button><button type="button" data-forum-emoji="🎉" title="Party popper">🎉</button><button type="button" data-forum-emoji="🔥" title="Fire">🔥</button><button type="button" data-forum-emoji="✨" title="Sparkles">✨</button><button type="button" data-forum-emoji="✅" title="Check mark">✅</button>
                         </div>
-                        <div class="guild-forum-attachment-row"><label class="guild-forum-photo-picker">Add guild photo<input type="file" id="guild-forum-photo-input" accept="image/jpeg,image/png,image/webp" hidden></label><span id="guild-forum-photo-name">No photo attached. Images are resized before upload.</span><button type="button" id="guild-forum-photo-clear" onclick="clearGuildForumPhoto()" hidden>Remove</button></div>
+                        <div class="guild-forum-attachment-row"><label class="guild-forum-photo-picker">Add photo or GIF<input type="file" id="guild-forum-photo-input" accept="image/gif,image/jpeg,image/png,image/webp,.gif,.jpg,.jpeg,.png,.webp" hidden></label><span id="guild-forum-photo-name">No attachment. Photos are optimized; animated GIFs up to 8 MiB are preserved.</span><button type="button" id="guild-forum-photo-clear" onclick="clearGuildForumPhoto()" hidden>Remove</button></div>
                         <img id="guild-forum-photo-preview" class="guild-forum-photo-preview" alt="Photo preview" hidden>
                         <div class="guild-forum-form-foot"><span id="guild-forum-post-status" role="status" aria-live="polite"></span><button type="submit" class="btn btn-cloud" id="guild-forum-publish">Publish post</button></div>
                     </form>
@@ -6137,14 +6137,21 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
         }
         function getMemberTrackedCharacterNames(member = getCurrentMemberDirectoryEntry()) {
             if (!member) return [];
-            const roster = normalizeRosters(cloudData.settings?.rosters).find(item => item.id === member.trackerRosterId);
-            if (roster) return [...roster.characters];
-            return (member.characterProfiles || []).map(profile => profile.name).filter(Boolean);
+            const roster = normalizeRosters(cloudData.settings?.rosters).find(item =>
+                (member.trackerRosterId && item.id === member.trackerRosterId) ||
+                (!member.trackerRosterId && identityMatchKey(item.name) === identityMatchKey(member.name))
+            );
+            const names = [
+                ...(Array.isArray(roster?.characters) ? roster.characters : []),
+                ...(Array.isArray(member.characters) ? member.characters.map(value => typeof value === 'object' ? (value?.name || value?.ign || '') : value) : []),
+                ...(Array.isArray(member.characterProfiles) ? member.characterProfiles.map(profile => profile?.name || profile?.ign || '') : [])
+            ].map(value => String(value || '').trim()).filter(Boolean);
+            return [...new Set(names)];
         }
         function setAllMemberResetMarkers(daily, weekly) {
             const markers = { ...safeObject(cloudData.settings.memberResetMarkers) };
             normalizeMemberDirectory(cloudData.settings.memberDirectory).forEach(member => {
-                const key = String(member.trackerRosterId || '').trim();
+                const key = String(member.trackerRosterId || member.id || '').trim();
                 if (!key) return;
                 const old = safeObject(markers[key]);
                 markers[key] = {
@@ -8728,31 +8735,51 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
         function updateRates() { characters.forEach(c => updateRateForCharacter(c.name)); }
 
         function checkAutoResets(options = {}) {
-            // A Member Roster save must never be the operation that starts a global
-            // reset. A stale marker may be reconciled on a later normal sync, where
-            // the reset routines below protect every cell updated after the boundary.
+            // A Member Roster save must never be the operation that starts a reset.
+            // Reconcile on the next ordinary sync instead.
             if (options?.deferForMemberRosterSave === true || (Array.isArray(pendingMemberDirectoryIntents) && pendingMemberDirectoryIntents.length > 0)) return false;
             let changed = false;
             const dt = getTargetResetTimeUTC(false), wt = getTargetResetTimeUTC(true);
+            const dailyTarget = Number(dt) || 0, weeklyTarget = Number(wt) || 0;
             if (isAdminModeActive()) {
-                if (cloudData.lastDailyReset < dt) { executeDailyReset(null, dt); cloudData.lastDailyReset = dt; changed = true; }
-                if (cloudData.lastWeeklyReset < wt) { executeWeeklyReset(wt); cloudData.lastWeeklyReset = wt; changed = true; }
-                if (changed) setAllMemberResetMarkers(cloudData.lastDailyReset, cloudData.lastWeeklyReset);
+                const dailyMarkerBehind = (Number(cloudData.lastDailyReset) || 0) < dailyTarget;
+                const weeklyMarkerBehind = (Number(cloudData.lastWeeklyReset) || 0) < weeklyTarget;
+                // Reset by cell timestamp as well as by marker. This repairs missed or
+                // partially acknowledged automatic resets without touching work saved
+                // after the scheduled boundary.
+                const dailyCellsChanged = executeDailyReset(null, dailyTarget);
+                const weeklyCellsChanged = executeWeeklyReset(weeklyTarget, null, { captureArchive:weeklyMarkerBehind });
+                if (dailyMarkerBehind) { cloudData.lastDailyReset = dailyTarget; changed = true; }
+                if (weeklyMarkerBehind) { cloudData.lastWeeklyReset = weeklyTarget; changed = true; }
+                changed = changed || dailyCellsChanged || weeklyCellsChanged;
+                if (dailyMarkerBehind || weeklyMarkerBehind) setAllMemberResetMarkers(cloudData.lastDailyReset, cloudData.lastWeeklyReset);
                 if (changed) persistLocalData();
                 return changed;
             }
-            // Regular members reset only their own registered characters. Per-member markers
-            // prevent one member's browser from advancing the guild-wide reset marker for everyone.
+
+            // A member's marker is not proof that every cell write reached D1. Older
+            // releases could advance a shared marker before a separate character-cell
+            // save was acknowledged. Always run the timestamp-guarded repair on that
+            // member's characters, even when the marker already equals this reset.
             const member = getCurrentMemberDirectoryEntry();
-            const rosterId = String(member?.trackerRosterId || '').trim();
+            const rosterId = String(member?.trackerRosterId || member?.id || '').trim();
             if (!rosterId) return false;
             const allMarkers = safeObject(cloudData.settings.memberResetMarkers);
             const saved = safeObject(allMarkers[rosterId]);
             let daily = Number(saved.daily) || Number(cloudData.lastDailyReset) || 0;
             let weekly = Number(saved.weekly) || Number(cloudData.lastWeeklyReset) || 0;
+            const dailyMarkerBehind = daily < dailyTarget;
+            const weeklyMarkerBehind = weekly < weeklyTarget;
             const ownCharacters = getMemberTrackedCharacterNames(member);
-            if (daily < dt) { executeDailyReset(ownCharacters); daily = dt; changed = true; }
-            if (weekly < wt) { executeWeeklyReset(wt, ownCharacters); weekly = wt; changed = true; }
+            const dailyCellsChanged = executeDailyReset(ownCharacters, dailyTarget);
+            // Avoid recording cells left over across several missed weeks as though
+            // they represented one clean previous week. A single missed cycle is safe.
+            const oneWeekMs = 7 * 24 * 60 * 60 * 1000;
+            const archiveCanBeCaptured = weeklyMarkerBehind && weekly > 0 && (weeklyTarget - weekly) <= oneWeekMs;
+            const weeklyCellsChanged = executeWeeklyReset(weeklyTarget, ownCharacters, { captureArchive:archiveCanBeCaptured });
+            if (dailyMarkerBehind) { daily = dailyTarget; changed = true; }
+            if (weeklyMarkerBehind) { weekly = weeklyTarget; changed = true; }
+            changed = changed || dailyCellsChanged || weeklyCellsChanged;
             if (changed) {
                 allMarkers[rosterId] = { daily, weekly };
                 cloudData.settings.memberResetMarkers = allMarkers;
@@ -8760,7 +8787,6 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
             }
             return changed;
         }
-
         function getAllKnownCharacterNames() {
             return [...new Set([
                 ...normalizeRosters(cloudData.settings?.rosters).flatMap(roster => roster.characters),
@@ -8773,58 +8799,58 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
             const dailyTasks = cloudData.settings.categories
                 .filter(category => category.group === 'Dailies')
                 .flatMap(category => (category.tasks || []).filter(task => !isBountyBoardSlot(category, task)));
+            let changed = false;
             targets.forEach(character => dailyTasks.forEach(task => {
                 const record = getCellRecord(character, task);
-                // Do not let a delayed/stale reset marker clear work recorded in this
-                // reset cycle. Reset only values older than the scheduled UTC boundary.
+                // A delayed login clears only values recorded before the scheduled boundary.
                 if ((Number(record.updatedAt) || 0) >= boundary) return;
                 const state = record.state || 'open';
-                if (isDefaultExcludedTask(task) && state !== 'excluded') setCellState(character, task, 'excluded', boundary);
-                else if (state === 'done') setCellState(character, task, 'open', boundary);
+                if (isDefaultExcludedTask(task) && state !== 'excluded') { setCellState(character, task, 'excluded', boundary); changed = true; }
+                else if (state === 'done') { setCellState(character, task, 'open', boundary); changed = true; }
             }));
+            return changed;
         }
-
-        function executeWeeklyReset(rk = getTargetResetTimeUTC(true), characterNames = null) {
+        function executeWeeklyReset(rk = getTargetResetTimeUTC(true), characterNames = null, options = {}) {
             const boundary = Math.max(0, Number(rk) || 0);
             const k = String(boundary);
             const targets = Array.isArray(characterNames) ? characterNames : getAllKnownCharacterNames();
-            // Preserve the previous-cycle snapshot, but never overwrite it with cells
-            // already changed after this reset boundary. This makes Time Travel recovery
-            // and delayed syncs idempotent instead of treating current-week clears as
-            // the previous week's completion history.
-            const existing = safeObject(cloudData.weeklyArchive[k]);
-            const rates = { ...safeObject(existing.rates) }, states = { ...safeObject(existing.states) };
-            let archiveChanged = false;
-            targets.forEach(name => {
-                if (Object.prototype.hasOwnProperty.call(states, name) || Object.prototype.hasOwnProperty.call(rates, name)) return;
-                const completionTasks = getCompletionTaskNames();
-                const hasPostBoundaryCell = completionTasks.some(task => (Number(getCellRecord(name, task).updatedAt) || 0) >= boundary);
-                if (hasPostBoundaryCell) return;
-                let ct = 0, dn = 0;
-                completionTasks.forEach(task => {
-                    const state = getCellState(name, task);
-                    if (state !== 'excluded') { ct++; if (state === 'done') dn++; }
+            const captureArchive = options?.captureArchive !== false;
+            if (captureArchive) {
+                // Capture a normal one-cycle archive, but never overwrite a snapshot or
+                // classify cells changed after the reset boundary as previous-week work.
+                const existing = safeObject(cloudData.weeklyArchive[k]);
+                const rates = { ...safeObject(existing.rates) }, states = { ...safeObject(existing.states) };
+                let archiveChanged = false;
+                targets.forEach(name => {
+                    if (Object.prototype.hasOwnProperty.call(states, name) || Object.prototype.hasOwnProperty.call(rates, name)) return;
+                    const completionTasks = getCompletionTaskNames();
+                    const hasPostBoundaryCell = completionTasks.some(task => (Number(getCellRecord(name, task).updatedAt) || 0) >= boundary);
+                    if (hasPostBoundaryCell) return;
+                    let ct = 0, dn = 0;
+                    completionTasks.forEach(task => {
+                        const state = getCellState(name, task);
+                        if (state !== 'excluded') { ct++; if (state === 'done') dn++; }
+                    });
+                    rates[name] = ct ? Math.round((dn / ct) * 100) : 0;
+                    states[name] = weeklyTaskNames.map(task => { const state = getCellState(name, task); return state === 'done' ? 'd' : state === 'excluded' ? 'x' : 'm'; }).join('');
+                    archiveChanged = true;
                 });
-                rates[name] = ct ? Math.round((dn / ct) * 100) : 0;
-                states[name] = weeklyTaskNames.map(task => { const state = getCellState(name, task); return state === 'done' ? 'd' : state === 'excluded' ? 'x' : 'm'; }).join('');
-                archiveChanged = true;
-            });
-            if (archiveChanged || Object.keys(existing).length) {
-                cloudData.weeklyArchive[k] = {
-                    ...existing, createdAt: Number(existing.createdAt) || Date.now(),
-                    taskOrder: Array.isArray(existing.taskOrder) && existing.taskOrder.length ? [...existing.taskOrder] : [...weeklyTaskNames],
-                    rates, states
-                };
+                if (archiveChanged || Object.keys(existing).length) {
+                    cloudData.weeklyArchive[k] = {
+                        ...existing, createdAt: Number(existing.createdAt) || Date.now(),
+                        taskOrder: Array.isArray(existing.taskOrder) && existing.taskOrder.length ? [...existing.taskOrder] : [...weeklyTaskNames],
+                        rates, states
+                    };
+                }
+                trimWeeklyArchive();
             }
-            trimWeeklyArchive();
+
             const bountyCategory = cloudData.settings.categories.find(cat => cat.name.toLowerCase().includes('bounty'));
             const bountyTasks = new Set(bountyCategory?.tasks || []);
+            let changed = false;
             targets.forEach(character => {
-                // Capture which bounty notes belong to the previous cycle BEFORE changing
-                // bounty-row states. Resetting a marked/done bounty row advances its cell
-                // timestamp to the boundary; checking that timestamp afterward would
-                // mistake our own status reset for a current-cycle edit and leave the text.
-                // A note whose original timestamp is at/after the boundary is retained.
+                // Capture old bounty notes before changing row timestamps. This lets a
+                // delayed repair clear stale notes without erasing notes entered post-reset.
                 const oldBountyNotes = new Set([...bountyTasks].filter(task => {
                     const record = getCellRecord(character, task);
                     return (Number(record.updatedAt) || 0) < boundary && !!String(record.note || '').trim();
@@ -8834,19 +8860,19 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
                     if ((Number(record.updatedAt) || 0) >= boundary) return;
                     const state = record.state || 'open';
                     if (isDefaultExcludedTask(task)) {
-                        if (state !== 'excluded') setCellState(character, task, 'excluded', boundary);
-                    } else if (state !== 'open' && state !== 'excluded') setCellState(character, task, 'open', boundary);
+                        if (state !== 'excluded') { setCellState(character, task, 'excluded', boundary); changed = true; }
+                    } else if (state !== 'open' && state !== 'excluded') {
+                        setCellState(character, task, 'open', boundary); changed = true;
+                    }
                 });
-                // Clear only notes captured as previous-cycle data. Current-cycle notes
-                // survive a delayed reset, even if a status-only reset also touched the row.
                 oldBountyNotes.forEach(task => {
-                    setCellNote(character, task, '', boundary);
+                    setCellNote(character, task, '', boundary); changed = true;
                     const input = document.querySelector(`input.bounty-input[data-char="${CSS.escape(character)}"][data-task="${CSS.escape(task)}"]`);
                     if (input) input.value = '';
                 });
             });
+            return changed;
         }
-
         function clampWeight(v) { return Math.min(5, Math.max(1, Math.round(Number(v) || 1))); }
         function getLootWeight(t) { return clampWeight(cloudData.settings?.lootWeights?.[t] ?? DEFAULT_LOOT_WEIGHTS[t] ?? 3); }
 
@@ -9278,6 +9304,8 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
         let guildForumEditingPostId = '';
         let guildForumEditingCommentId = '';
         let guildForumPhotoDataUrl = '';
+        let guildForumPhotoGifFile = null;
+        let guildForumPhotoPreviewUrl = '';
         const guildForumReplyPhotosByPost = new Map();
         let guildForumExpandedComments = new Set();
         let guildForumReplyTargets = new Map();
@@ -9287,19 +9315,36 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
             if (panel) panel.hidden = !show;
             if (show) document.getElementById('guild-forum-title-input')?.focus();
         }
+        function revokeGuildForumPreview(url) {
+            const value = String(url || '');
+            if (value.startsWith('blob:')) { try { URL.revokeObjectURL(value); } catch (_) {} }
+        }
         function clearGuildForumPhoto() {
             guildForumPhotoDataUrl = '';
+            guildForumPhotoGifFile = null;
+            revokeGuildForumPreview(guildForumPhotoPreviewUrl);
+            guildForumPhotoPreviewUrl = '';
             const input = document.getElementById('guild-forum-photo-input');
             const preview = document.getElementById('guild-forum-photo-preview');
             const name = document.getElementById('guild-forum-photo-name');
             const clear = document.getElementById('guild-forum-photo-clear');
             if (input) input.value = '';
             if (preview) { preview.removeAttribute('src'); preview.hidden = true; }
-            if (name) name.textContent = 'No photo attached. Images are resized before upload.';
+            if (name) name.textContent = 'No attachment. Photos are optimized; animated GIFs up to 8 MiB are preserved.';
             if (clear) clear.hidden = true;
         }
-        async function compressGuildForumPhoto(file) {
-            if (!file || !String(file.type || '').startsWith('image/')) throw new Error('Choose a JPG, PNG, or WebP image.');
+        async function prepareGuildForumAttachment(file) {
+            if (!file) throw new Error('Choose a JPG, PNG, WebP, or GIF file.');
+            const fileType = String(file.type || '').toLowerCase();
+            const isGif = fileType === 'image/gif' || /\.gif$/i.test(String(file.name || ''));
+            if (isGif) {
+                if (file.size > 8 * 1024 * 1024) throw new Error('Animated GIFs must be 8 MiB or smaller.');
+                const signature = new Uint8Array(await file.slice(0,6).arrayBuffer());
+                const header = String.fromCharCode(...signature);
+                if (header !== 'GIF87a' && header !== 'GIF89a') throw new Error('The selected GIF file is invalid.');
+                return { kind:'gif', file, previewUrl:URL.createObjectURL(file) };
+            }
+            if (!['image/jpeg','image/png','image/webp'].includes(fileType)) throw new Error('Choose a JPG, PNG, WebP, or GIF image.');
             if (file.size > 12 * 1024 * 1024) throw new Error('Choose a photo smaller than 12 MB before compression.');
             if (!window.createImageBitmap) throw new Error('This browser cannot resize photos locally. Try a recent Chrome or Edge browser.');
             const bitmap = await createImageBitmap(file);
@@ -9309,44 +9354,47 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
             canvas.width = Math.max(1, Math.round(bitmap.width * ratio));
             canvas.height = Math.max(1, Math.round(bitmap.height * ratio));
             const ctx = canvas.getContext('2d', { alpha:false });
-            if (!ctx) throw new Error('Could not prepare this photo.');
+            if (!ctx) { bitmap.close?.(); throw new Error('Could not prepare this photo.'); }
             ctx.fillStyle = '#ffffff'; ctx.fillRect(0,0,canvas.width,canvas.height); ctx.drawImage(bitmap,0,0,canvas.width,canvas.height); bitmap.close?.();
             for (const quality of [0.78,0.68,0.58,0.48]) {
                 const dataUrl = canvas.toDataURL('image/jpeg',quality);
                 const base64 = dataUrl.split(',')[1] || '';
                 const approxBytes = Math.floor(base64.length * 3 / 4);
-                if (approxBytes <= 250 * 1024) return dataUrl;
+                if (approxBytes <= 250 * 1024) return { kind:'data', dataUrl, previewUrl:dataUrl };
             }
             throw new Error('This photo is still too large after resizing. Choose a smaller image.');
-        }
-        function insertGuildForumEmoji(emoji) {
-            const input = document.getElementById('guild-forum-body-input');
-            if (!input) return;
-            const start = input.selectionStart ?? input.value.length, end = input.selectionEnd ?? input.value.length;
-            input.value = input.value.slice(0,start) + emoji + input.value.slice(end);
-            const caret = start + emoji.length; input.setSelectionRange(caret,caret); input.focus();
         }
         async function onGuildForumPhotoSelected(file) {
             const status = document.getElementById('guild-forum-post-status');
             const name = document.getElementById('guild-forum-photo-name');
             try {
-                if (status) status.textContent = 'Preparing photo…';
-                guildForumPhotoDataUrl = await compressGuildForumPhoto(file);
+                if (status) status.textContent = 'Preparing attachment…';
+                clearGuildForumPhoto();
+                const attachment = await prepareGuildForumAttachment(file);
+                if (attachment.kind === 'gif') {
+                    guildForumPhotoGifFile = attachment.file;
+                    guildForumPhotoPreviewUrl = attachment.previewUrl;
+                    guildForumPhotoDataUrl = '';
+                } else {
+                    guildForumPhotoDataUrl = attachment.dataUrl;
+                }
                 const preview = document.getElementById('guild-forum-photo-preview');
-                if (preview) { preview.src = guildForumPhotoDataUrl; preview.hidden = false; }
-                if (name) name.textContent = `${file.name} · compressed for the guild forum`;
+                if (preview) { preview.src = attachment.previewUrl; preview.hidden = false; }
+                if (name) name.textContent = attachment.kind === 'gif' ? `${file.name} · animation preserved · ${(file.size / 1024 / 1024).toFixed(2)} MiB` : `${file.name} · optimized for the guild forum`;
                 const clear = document.getElementById('guild-forum-photo-clear'); if (clear) clear.hidden = false;
-                if (status) status.textContent = 'Photo ready ✓';
+                if (status) status.textContent = attachment.kind === 'gif' ? 'Animated GIF ready ✓' : 'Photo ready ✓';
             } catch (error) { clearGuildForumPhoto(); if (status) status.textContent = error.message || 'Photo could not be prepared.'; }
         }
         function clearGuildForumReplyPhoto(postId) {
             const key = String(postId || '');
+            const existing = guildForumReplyPhotosByPost.get(key);
+            revokeGuildForumPreview(existing?.previewUrl);
             guildForumReplyPhotosByPost.delete(key);
             const form = Array.from(document.querySelectorAll('[data-forum-comment-form]')).find(item => String(item.dataset.forumCommentForm) === key);
             if (!form) return;
             const input = form.querySelector('[data-forum-reply-photo-input]'); if (input) input.value = '';
             const preview = form.querySelector('.guild-forum-comment-photo-preview'); if (preview) { preview.removeAttribute('src'); preview.hidden = true; }
-            const name = form.querySelector('.guild-forum-comment-photo-name'); if (name) name.textContent = 'No photo attached';
+            const name = form.querySelector('.guild-forum-comment-photo-name'); if (name) name.textContent = 'No attachment';
             const clear = form.querySelector('[data-forum-clear-reply-photo]'); if (clear) clear.hidden = true;
             const status = form.querySelector('.guild-forum-comment-photo-status'); if (status) status.textContent = '';
         }
@@ -9356,17 +9404,26 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
             if (!form || !file) return;
             const status = form.querySelector('.guild-forum-comment-photo-status');
             try {
-                if (status) status.textContent = 'Preparing photo…';
-                const dataUrl = await compressGuildForumPhoto(file);
-                guildForumReplyPhotosByPost.set(key,dataUrl);
-                const preview = form.querySelector('.guild-forum-comment-photo-preview'); if (preview) { preview.src = dataUrl; preview.hidden = false; }
-                const name = form.querySelector('.guild-forum-comment-photo-name'); if (name) name.textContent = `${file.name} · compressed`;
+                if (status) status.textContent = 'Preparing attachment…';
+                const previous = guildForumReplyPhotosByPost.get(key);
+                revokeGuildForumPreview(previous?.previewUrl);
+                const attachment = await prepareGuildForumAttachment(file);
+                guildForumReplyPhotosByPost.set(key,attachment);
+                const preview = form.querySelector('.guild-forum-comment-photo-preview'); if (preview) { preview.src = attachment.previewUrl; preview.hidden = false; }
+                const name = form.querySelector('.guild-forum-comment-photo-name'); if (name) name.textContent = attachment.kind === 'gif' ? `${file.name} · animation preserved · ${(file.size / 1024 / 1024).toFixed(2)} MiB` : `${file.name} · compressed`;
                 const clear = form.querySelector('[data-forum-clear-reply-photo]'); if (clear) clear.hidden = false;
-                if (status) status.textContent = 'Photo ready ✓';
+                if (status) status.textContent = attachment.kind === 'gif' ? 'Animated GIF ready ✓' : 'Photo ready ✓';
             } catch (error) {
                 clearGuildForumReplyPhoto(key);
                 if (status) status.textContent = error.message || 'Photo could not be prepared.';
             }
+        }
+        function insertGuildForumEmoji(emoji) {
+            const input = document.getElementById('guild-forum-body-input');
+            if (!input) return;
+            const start = input.selectionStart ?? input.value.length, end = input.selectionEnd ?? input.value.length;
+            input.value = input.value.slice(0,start) + emoji + input.value.slice(end);
+            const caret = start + emoji.length; input.setSelectionRange(caret,caret); input.focus();
         }
         function formatGuildForumTime(timestamp) {
             if (!Number(timestamp)) return '';
@@ -9378,14 +9435,14 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
                 <label>Post type<select name="category">${categories}</select></label>
                 <label>Title<input name="title" maxlength="100" required value="${escapeHTML(post.title || '')}"></label>
                 <label>Post text<textarea name="body" maxlength="2200" rows="4">${escapeHTML(post.body || '')}</textarea></label>
-                ${post.hasImage ? '<small class="guild-forum-edit-note">The attached photo will remain unchanged.</small>' : ''}
+                ${post.hasImage ? '<small class="guild-forum-edit-note">The attached image or GIF will remain unchanged.</small>' : ''}
                 <div class="guild-forum-inline-edit-actions"><button type="submit" class="btn btn-cloud">Save changes</button><button type="button" class="btn btn-secondary" data-forum-cancel-edit-post>Cancel</button></div>
             </form>`;
         }
         function renderGuildForumCommentEditForm(item) {
             return `<form class="guild-forum-inline-edit guild-forum-inline-edit-reply" data-forum-edit-comment-form="${escapeHTML(item.id)}" data-forum-post="${escapeHTML(item.postId || '')}">
                 <label>Reply<textarea name="body" maxlength="1500" rows="3">${escapeHTML(item.body || '')}</textarea></label>
-                ${item.hasImage ? '<small class="guild-forum-edit-note">The attached photo will remain unchanged.</small>' : ''}
+                ${item.hasImage ? '<small class="guild-forum-edit-note">The attached image or GIF will remain unchanged.</small>' : ''}
                 <div class="guild-forum-inline-edit-actions"><button type="submit" class="btn btn-cloud">Save changes</button><button type="button" class="btn btn-secondary" data-forum-cancel-edit-comment>Cancel</button></div>
             </form>`;
         }
@@ -9450,7 +9507,7 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
                 const authorName = post.authorName || author.pantheonName || 'Pantheon Member';
                 const commentsOpen = guildForumExpandedComments.has(String(post.id));
                 const comments = guildForumCommentsByPost.get(String(post.id)) || [];
-                const imageMarkup = post.hasImage ? `<div class="guild-forum-post-photo-wrap"><img class="guild-forum-post-photo" src="/api/forum?imageFor=${encodeURIComponent(post.id)}" alt="Guild photo attached to ${escapeHTML(post.title)}" loading="lazy"></div>` : '';
+                const imageMarkup = post.hasImage ? `<div class="guild-forum-post-photo-wrap"><img class="guild-forum-post-photo" src="/api/forum?imageFor=${encodeURIComponent(post.id)}" alt="Image or animated GIF attached to ${escapeHTML(post.title)}" loading="lazy"></div>` : '';
                 const postEditing = guildForumEditingPostId === String(post.id) && post.canEdit;
                 const actionMarkup = `${post.pinned ? '<span title="Pinned by an administrator">Pinned</span>' : ''}${post.canEdit ? `<button type="button" data-forum-edit-post="${escapeHTML(post.id)}" title="Edit your post">Edit</button>` : ''}${post.canDelete ? `<button type="button" data-forum-delete-post="${escapeHTML(post.id)}" title="Remove post">Remove</button>` : ''}`;
                 const contentMarkup = postEditing ? renderGuildForumPostEditForm(post) : `<h4>${escapeHTML(post.title)}</h4>${post.body ? `<p class="guild-forum-post-body">${escapeHTML(post.body)}</p>` : ''}${imageMarkup}`;
@@ -9483,15 +9540,16 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
                 const author = guildPresenceByDiscordId.get(String(item.authorDiscordId)) || { id:item.authorDiscordId, pantheonName:item.authorName || 'Member' };
                 const name = item.authorName || author.pantheonName || 'Member';
                 const children = byParent.get(String(item.id)) || [];
-                const photo = item.hasImage ? `<div class="guild-forum-comment-photo-wrap"><img class="guild-forum-comment-photo" src="/api/forum?commentImageFor=${encodeURIComponent(item.id)}" alt="Photo attached to ${escapeHTML(name)}'s reply" loading="lazy"></div>` : '';
+                const photo = item.hasImage ? `<div class="guild-forum-comment-photo-wrap"><img class="guild-forum-comment-photo" src="/api/forum?commentImageFor=${encodeURIComponent(item.id)}" alt="Image or animated GIF attached to ${escapeHTML(name)}'s reply" loading="lazy"></div>` : '';
                 const editing = guildForumEditingCommentId === String(item.id) && item.canEdit;
                 const editMarkup = editing ? renderGuildForumCommentEditForm({ ...item, postId }) : `${item.body ? `<p>${escapeHTML(item.body)}</p>` : ''}${photo}`;
                 const actionMarkup = `${item.canEdit ? `<button type="button" data-forum-edit-comment="${escapeHTML(item.id)}" data-forum-post="${escapeHTML(postId)}">Edit</button>` : ''}${item.canDelete ? `<button type="button" data-forum-delete-comment="${escapeHTML(item.id)}" data-forum-post="${escapeHTML(postId)}">Remove</button>` : ''}`;
                 return `<div class="guild-forum-comment" style="--comment-depth:${Math.min(depth,3)}"><div class="guild-forum-comment-head"><button type="button" data-social-discord-id="${escapeHTML(item.authorDiscordId)}">${escapeHTML(name)}</button><small>${escapeHTML(formatGuildForumTime(item.createdAt))}</small></div>${editMarkup}<div class="guild-forum-comment-actions">${editing ? '' : `<button type="button" data-forum-reply-comment="${escapeHTML(item.id)}" data-forum-post="${escapeHTML(postId)}">↩ Reply</button>${actionMarkup}`}</div>${draw(children,depth+1)}</div>`;
             }).join('');
             const top = byParent.get('') || [];
-            const replyPhoto = guildForumReplyPhotosByPost.get(String(postId)) || '';
-            return `<div class="guild-forum-comment-list">${draw(top) || '<small class="guild-forum-no-comments">No replies yet. Be the first to respond.</small>'}</div><form class="guild-forum-comment-form" data-forum-comment-form="${escapeHTML(postId)}"><div class="guild-forum-reply-target" id="guild-forum-reply-target-${escapeHTML(postId)}" hidden></div><textarea rows="2" maxlength="1500" placeholder="Write a reply…" aria-label="Write a reply"></textarea><div class="guild-forum-comment-attachment"><label class="guild-forum-comment-photo-picker">Attach photo<input type="file" accept="image/jpeg,image/png,image/webp" data-forum-reply-photo-input="${escapeHTML(postId)}" hidden></label><span class="guild-forum-comment-photo-name">${replyPhoto ? 'Photo attached' : 'No photo attached'}</span><button type="button" class="guild-forum-comment-photo-clear" data-forum-clear-reply-photo="${escapeHTML(postId)}" ${replyPhoto ? '' : 'hidden'}>Remove</button><span class="guild-forum-comment-photo-status" role="status" aria-live="polite"></span></div><img class="guild-forum-comment-photo-preview" alt="Reply photo preview" src="${replyPhoto}" ${replyPhoto ? '' : 'hidden'}><button type="submit" class="btn btn-secondary">Reply ↗</button></form>`;
+            const replyPhoto = guildForumReplyPhotosByPost.get(String(postId)) || null;
+            const replyPhotoPreview = replyPhoto?.previewUrl || replyPhoto?.dataUrl || '';
+            return `<div class="guild-forum-comment-list">${draw(top) || '<small class="guild-forum-no-comments">No replies yet. Be the first to respond.</small>'}</div><form class="guild-forum-comment-form" data-forum-comment-form="${escapeHTML(postId)}"><div class="guild-forum-reply-target" id="guild-forum-reply-target-${escapeHTML(postId)}" hidden></div><textarea rows="2" maxlength="1500" placeholder="Write a reply…" aria-label="Write a reply"></textarea><div class="guild-forum-comment-attachment"><label class="guild-forum-comment-photo-picker">Attach photo or GIF<input type="file" accept="image/gif,image/jpeg,image/png,image/webp,.gif,.jpg,.jpeg,.png,.webp" data-forum-reply-photo-input="${escapeHTML(postId)}" hidden></label><span class="guild-forum-comment-photo-name">${replyPhoto ? 'Attachment ready' : 'No attachment'}</span><button type="button" class="guild-forum-comment-photo-clear" data-forum-clear-reply-photo="${escapeHTML(postId)}" ${replyPhoto ? '' : 'hidden'}>Remove</button><span class="guild-forum-comment-photo-status" role="status" aria-live="polite"></span></div><img class="guild-forum-comment-photo-preview" alt="Reply photo preview" src="${replyPhotoPreview}" ${replyPhotoPreview ? '' : 'hidden'}><button type="submit" class="btn btn-secondary">Reply ↗</button></form>`;
         }
         async function loadGuildForum(reset=true) {
             if (guildForumLoading) return;
@@ -9548,13 +9606,23 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
         }
         async function submitGuildForumComment(postId,form) {
             const input = form.querySelector('textarea'); const text = String(input?.value || '').trim();
-            const imageDataUrl = guildForumReplyPhotosByPost.get(String(postId)) || '';
-            if (!text && !imageDataUrl) { form.querySelector('.guild-forum-comment-photo-status')?.replaceChildren(document.createTextNode('Write a reply or attach a photo.')); return; }
+            const attachment = guildForumReplyPhotosByPost.get(String(postId)) || null;
+            if (!text && !attachment) { form.querySelector('.guild-forum-comment-photo-status')?.replaceChildren(document.createTextNode('Write a reply or attach a photo or GIF.')); return; }
             const submit = form.querySelector('button[type="submit"]'); if (submit) { submit.disabled=true; submit.textContent='Sending…'; }
             try {
-                const response = await fetch('/api/forum',{ method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({ type:'comment',postId,body:text,imageDataUrl,parentCommentId:guildForumReplyTargets.get(postId)?.id || '' }) });
+                const parentCommentId = guildForumReplyTargets.get(postId)?.id || '';
+                let requestOptions;
+                if (attachment?.kind === 'gif') {
+                    const formData = new FormData();
+                    formData.set('type','comment'); formData.set('postId',postId); formData.set('body',text); formData.set('parentCommentId',parentCommentId);
+                    formData.set('attachment',attachment.file,attachment.file.name || 'guild-forum.gif');
+                    requestOptions = { method:'POST', credentials:'same-origin', body:formData };
+                } else {
+                    requestOptions = { method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({ type:'comment',postId,body:text,imageDataUrl:attachment?.dataUrl || '',parentCommentId }) };
+                }
+                const response = await fetch('/api/forum',requestOptions);
                 const data = await response.json().catch(()=>({})); if (!response.ok) throw new Error(data.error || 'Reply could not be sent.');
-                input.value=''; guildForumReplyTargets.delete(postId); guildForumReplyPhotosByPost.delete(String(postId));
+                input.value=''; guildForumReplyTargets.delete(postId); clearGuildForumReplyPhoto(String(postId));
                 const target = document.getElementById(`guild-forum-reply-target-${postId}`); if (target) target.hidden=true;
                 const comments = await fetch(`/api/forum?commentsFor=${encodeURIComponent(postId)}`,{credentials:'same-origin',cache:'no-store'}).then(r=>r.json());
                 guildForumCommentsByPost.set(postId,Array.isArray(comments.comments)?comments.comments:[]);
@@ -9569,11 +9637,21 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
             const title = String(document.getElementById('guild-forum-title-input')?.value || '').trim();
             const body = String(document.getElementById('guild-forum-body-input')?.value || '').trim();
             const status = document.getElementById('guild-forum-post-status'); const submit = document.getElementById('guild-forum-publish');
-            if (!title || (!body && !guildForumPhotoDataUrl)) { if (status) status.textContent='Add a title and some text or a photo.'; return; }
+            const hasAttachment = !!guildForumPhotoGifFile || !!guildForumPhotoDataUrl;
+            if (!title || (!body && !hasAttachment)) { if (status) status.textContent='Add a title and some text or an attachment.'; return; }
             if (submit) { submit.disabled=true; submit.textContent='Publishing…'; }
             if (status) status.textContent='Sending to the Guild Forum…';
             try {
-                const response = await fetch('/api/forum',{ method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({type:'post',category,title,body,imageDataUrl:guildForumPhotoDataUrl}) });
+                let requestOptions;
+                if (guildForumPhotoGifFile) {
+                    const formData = new FormData();
+                    formData.set('type','post'); formData.set('category',category); formData.set('title',title); formData.set('body',body);
+                    formData.set('attachment',guildForumPhotoGifFile,guildForumPhotoGifFile.name || 'guild-forum.gif');
+                    requestOptions = { method:'POST', credentials:'same-origin', body:formData };
+                } else {
+                    requestOptions = { method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({type:'post',category,title,body,imageDataUrl:guildForumPhotoDataUrl}) };
+                }
+                const response = await fetch('/api/forum',requestOptions);
                 const data = await response.json().catch(()=>({}));
                 if (!response.ok) throw new Error(data.error || 'Post could not be published.');
                 document.getElementById('guild-forum-post-form')?.reset(); clearGuildForumPhoto(); toggleGuildForumComposer(false);
@@ -13875,7 +13953,7 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
 
         const LANDING_PREFERENCE_KEY = 'pantheon-tracker-default-landing-v1';
         const LANDING_OPTIONS = ['overview', 'tracker-personal', 'team-builder', 'card-database', 'member-roster', 'salary'];
-        const PANTHEON_TOOLS_VERSION = 'v1.6.9-r52';
+        const PANTHEON_TOOLS_VERSION = 'v1.6.9-r54';
         // Recent patch releases are intentionally silent. Keep the welcome/release modal
         // disabled for this build; profile and weekly-report prompts remain independent.
         const WELCOME_RELEASE_MODAL_ENABLED = false;
@@ -14615,7 +14693,7 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
 
 <script id="pantheon-release-auto-refresh">
 (() => {
-  const CURRENT_BUILD = '1.6.9-r52'; // Keep in sync with PANTHEON_TOOLS_VERSION and /version.json.
+  const CURRENT_BUILD = '1.6.9-r54'; // Keep in sync with PANTHEON_TOOLS_VERSION and /version.json.
   function parseBuildVersion(value) {
     const match = String(value || '').trim().match(/^v?(\d+)\.(\d+)\.(\d+)(?:-r(\d+))?$/i);
     if (!match) return null;
