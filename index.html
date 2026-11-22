@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Pantheon Tools v1.6.9-r52</title>
+    <title>Pantheon Tools v1.6.9-r53</title>
     <style>
         body {
             font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
@@ -4036,7 +4036,7 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
             </section>
             <section id="guild-forum-panel" class="guild-forum-panel" hidden>
                 <div class="guild-forum-toolbar">
-                    <div><div class="guild-forum-eyebrow">THE GUILD HALL · COMMUNITY THREADS</div><strong>Guild Forum</strong><small>Guild achievements, nest clears, screenshots, party calls, and discussions. Reply with text or photos to keep each thread together.</small></div>
+                    <div><div class="guild-forum-eyebrow">THE GUILD HALL · COMMUNITY THREADS</div><strong>Guild Forum</strong><small>Guild achievements, nest clears, screenshots, party calls, and discussions. Reply with text, photos, or animated GIFs to keep each thread together.</small></div>
                     <div class="guild-forum-toolbar-actions"><button type="button" class="btn btn-secondary" onclick="loadGuildForum(true)">Refresh</button><button type="button" class="btn btn-cloud" id="guild-forum-compose-toggle" onclick="toggleGuildForumComposer(true)">＋ New Post</button></div>
                 </div>
                 <div class="guild-forum-filters" id="guild-forum-filters">
@@ -4054,7 +4054,7 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
                         <div class="guild-forum-emoji-row" aria-label="Common emoji shortcuts. Select an emoji to insert it into your post.">
                           <button type="button" data-forum-emoji="😀" title="Grinning face">😀</button><button type="button" data-forum-emoji="😃" title="Smiling face">😃</button><button type="button" data-forum-emoji="😄" title="Smiling face with smiling eyes">😄</button><button type="button" data-forum-emoji="😁" title="Beaming face">😁</button><button type="button" data-forum-emoji="😆" title="Laughing face">😆</button><button type="button" data-forum-emoji="😂" title="Face with tears of joy">😂</button><button type="button" data-forum-emoji="🤣" title="Rolling on the floor laughing">🤣</button><button type="button" data-forum-emoji="😊" title="Smiling face">😊</button><button type="button" data-forum-emoji="🙂" title="Slightly smiling face">🙂</button><button type="button" data-forum-emoji="😉" title="Winking face">😉</button><button type="button" data-forum-emoji="😍" title="Heart eyes">😍</button><button type="button" data-forum-emoji="🥰" title="Smiling face with hearts">🥰</button><button type="button" data-forum-emoji="😘" title="Blowing a kiss">😘</button><button type="button" data-forum-emoji="😎" title="Cool face">😎</button><button type="button" data-forum-emoji="🤔" title="Thinking face">🤔</button><button type="button" data-forum-emoji="😭" title="Loudly crying face">😭</button><button type="button" data-forum-emoji="😅" title="Grinning face with sweat">😅</button><button type="button" data-forum-emoji="🥳" title="Partying face">🥳</button><button type="button" data-forum-emoji="👍" title="Thumbs up">👍</button><button type="button" data-forum-emoji="👎" title="Thumbs down">👎</button><button type="button" data-forum-emoji="👏" title="Clapping hands">👏</button><button type="button" data-forum-emoji="🙌" title="Raising hands">🙌</button><button type="button" data-forum-emoji="🙏" title="Folded hands">🙏</button><button type="button" data-forum-emoji="💪" title="Flexed biceps">💪</button><button type="button" data-forum-emoji="❤️" title="Red heart">❤️</button><button type="button" data-forum-emoji="💕" title="Two hearts">💕</button><button type="button" data-forum-emoji="💖" title="Sparkling heart">💖</button><button type="button" data-forum-emoji="🎉" title="Party popper">🎉</button><button type="button" data-forum-emoji="🔥" title="Fire">🔥</button><button type="button" data-forum-emoji="✨" title="Sparkles">✨</button><button type="button" data-forum-emoji="✅" title="Check mark">✅</button>
                         </div>
-                        <div class="guild-forum-attachment-row"><label class="guild-forum-photo-picker">Add guild photo<input type="file" id="guild-forum-photo-input" accept="image/jpeg,image/png,image/webp" hidden></label><span id="guild-forum-photo-name">No photo attached. Images are resized before upload.</span><button type="button" id="guild-forum-photo-clear" onclick="clearGuildForumPhoto()" hidden>Remove</button></div>
+                        <div class="guild-forum-attachment-row"><label class="guild-forum-photo-picker">Add photo or GIF<input type="file" id="guild-forum-photo-input" accept="image/gif,image/jpeg,image/png,image/webp,.gif,.jpg,.jpeg,.png,.webp" hidden></label><span id="guild-forum-photo-name">No attachment. Photos are optimized; animated GIFs are preserved.</span><button type="button" id="guild-forum-photo-clear" onclick="clearGuildForumPhoto()" hidden>Remove</button></div>
                         <img id="guild-forum-photo-preview" class="guild-forum-photo-preview" alt="Photo preview" hidden>
                         <div class="guild-forum-form-foot"><span id="guild-forum-post-status" role="status" aria-live="polite"></span><button type="submit" class="btn btn-cloud" id="guild-forum-publish">Publish post</button></div>
                     </form>
@@ -9295,11 +9295,26 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
             const clear = document.getElementById('guild-forum-photo-clear');
             if (input) input.value = '';
             if (preview) { preview.removeAttribute('src'); preview.hidden = true; }
-            if (name) name.textContent = 'No photo attached. Images are resized before upload.';
+            if (name) name.textContent = 'No attachment. Photos are optimized; animated GIFs are preserved.';
             if (clear) clear.hidden = true;
         }
         async function compressGuildForumPhoto(file) {
-            if (!file || !String(file.type || '').startsWith('image/')) throw new Error('Choose a JPG, PNG, or WebP image.');
+            if (!file) throw new Error('Choose a JPG, PNG, WebP, or GIF file.');
+            const fileType = String(file.type || '').toLowerCase();
+            const isGif = fileType === 'image/gif' || /\.gif$/i.test(String(file.name || ''));
+            if (isGif) {
+                if (file.size > 1024 * 1024) throw new Error('Animated GIFs must be 1 MiB or smaller so they fit safely in forum storage.');
+                const signature = new Uint8Array(await file.slice(0,6).arrayBuffer());
+                const header = String.fromCharCode(...signature);
+                if (header !== 'GIF87a' && header !== 'GIF89a') throw new Error('The selected GIF file is invalid.');
+                return await new Promise((resolve,reject) => {
+                    const reader = new FileReader();
+                    reader.onload = () => typeof reader.result === 'string' ? resolve(reader.result) : reject(new Error('The GIF could not be read.'));
+                    reader.onerror = () => reject(new Error('The GIF could not be read.'));
+                    reader.readAsDataURL(new Blob([file], { type:'image/gif' }));
+                });
+            }
+            if (!['image/jpeg','image/png','image/webp'].includes(fileType)) throw new Error('Choose a JPG, PNG, WebP, or GIF image.');
             if (file.size > 12 * 1024 * 1024) throw new Error('Choose a photo smaller than 12 MB before compression.');
             if (!window.createImageBitmap) throw new Error('This browser cannot resize photos locally. Try a recent Chrome or Edge browser.');
             const bitmap = await createImageBitmap(file);
@@ -9330,13 +9345,13 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
             const status = document.getElementById('guild-forum-post-status');
             const name = document.getElementById('guild-forum-photo-name');
             try {
-                if (status) status.textContent = 'Preparing photo…';
+                if (status) status.textContent = 'Preparing attachment…';
                 guildForumPhotoDataUrl = await compressGuildForumPhoto(file);
                 const preview = document.getElementById('guild-forum-photo-preview');
                 if (preview) { preview.src = guildForumPhotoDataUrl; preview.hidden = false; }
-                if (name) name.textContent = `${file.name} · compressed for the guild forum`;
+                if (name) name.textContent = file.type === 'image/gif' || /\.gif$/i.test(file.name) ? `${file.name} · animation preserved` : `${file.name} · optimized for the guild forum`;
                 const clear = document.getElementById('guild-forum-photo-clear'); if (clear) clear.hidden = false;
-                if (status) status.textContent = 'Photo ready ✓';
+                if (status) status.textContent = file.type === 'image/gif' || /\.gif$/i.test(file.name) ? 'Animated GIF ready ✓' : 'Photo ready ✓';
             } catch (error) { clearGuildForumPhoto(); if (status) status.textContent = error.message || 'Photo could not be prepared.'; }
         }
         function clearGuildForumReplyPhoto(postId) {
@@ -9346,7 +9361,7 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
             if (!form) return;
             const input = form.querySelector('[data-forum-reply-photo-input]'); if (input) input.value = '';
             const preview = form.querySelector('.guild-forum-comment-photo-preview'); if (preview) { preview.removeAttribute('src'); preview.hidden = true; }
-            const name = form.querySelector('.guild-forum-comment-photo-name'); if (name) name.textContent = 'No photo attached';
+            const name = form.querySelector('.guild-forum-comment-photo-name'); if (name) name.textContent = 'No attachment';
             const clear = form.querySelector('[data-forum-clear-reply-photo]'); if (clear) clear.hidden = true;
             const status = form.querySelector('.guild-forum-comment-photo-status'); if (status) status.textContent = '';
         }
@@ -9356,13 +9371,13 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
             if (!form || !file) return;
             const status = form.querySelector('.guild-forum-comment-photo-status');
             try {
-                if (status) status.textContent = 'Preparing photo…';
+                if (status) status.textContent = 'Preparing attachment…';
                 const dataUrl = await compressGuildForumPhoto(file);
                 guildForumReplyPhotosByPost.set(key,dataUrl);
                 const preview = form.querySelector('.guild-forum-comment-photo-preview'); if (preview) { preview.src = dataUrl; preview.hidden = false; }
-                const name = form.querySelector('.guild-forum-comment-photo-name'); if (name) name.textContent = `${file.name} · compressed`;
+                const name = form.querySelector('.guild-forum-comment-photo-name'); if (name) name.textContent = file.type === 'image/gif' || /\.gif$/i.test(file.name) ? `${file.name} · animation preserved` : `${file.name} · compressed`;
                 const clear = form.querySelector('[data-forum-clear-reply-photo]'); if (clear) clear.hidden = false;
-                if (status) status.textContent = 'Photo ready ✓';
+                if (status) status.textContent = file.type === 'image/gif' || /\.gif$/i.test(file.name) ? 'Animated GIF ready ✓' : 'Photo ready ✓';
             } catch (error) {
                 clearGuildForumReplyPhoto(key);
                 if (status) status.textContent = error.message || 'Photo could not be prepared.';
@@ -9378,14 +9393,14 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
                 <label>Post type<select name="category">${categories}</select></label>
                 <label>Title<input name="title" maxlength="100" required value="${escapeHTML(post.title || '')}"></label>
                 <label>Post text<textarea name="body" maxlength="2200" rows="4">${escapeHTML(post.body || '')}</textarea></label>
-                ${post.hasImage ? '<small class="guild-forum-edit-note">The attached photo will remain unchanged.</small>' : ''}
+                ${post.hasImage ? '<small class="guild-forum-edit-note">The attached image or GIF will remain unchanged.</small>' : ''}
                 <div class="guild-forum-inline-edit-actions"><button type="submit" class="btn btn-cloud">Save changes</button><button type="button" class="btn btn-secondary" data-forum-cancel-edit-post>Cancel</button></div>
             </form>`;
         }
         function renderGuildForumCommentEditForm(item) {
             return `<form class="guild-forum-inline-edit guild-forum-inline-edit-reply" data-forum-edit-comment-form="${escapeHTML(item.id)}" data-forum-post="${escapeHTML(item.postId || '')}">
                 <label>Reply<textarea name="body" maxlength="1500" rows="3">${escapeHTML(item.body || '')}</textarea></label>
-                ${item.hasImage ? '<small class="guild-forum-edit-note">The attached photo will remain unchanged.</small>' : ''}
+                ${item.hasImage ? '<small class="guild-forum-edit-note">The attached image or GIF will remain unchanged.</small>' : ''}
                 <div class="guild-forum-inline-edit-actions"><button type="submit" class="btn btn-cloud">Save changes</button><button type="button" class="btn btn-secondary" data-forum-cancel-edit-comment>Cancel</button></div>
             </form>`;
         }
@@ -9450,7 +9465,7 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
                 const authorName = post.authorName || author.pantheonName || 'Pantheon Member';
                 const commentsOpen = guildForumExpandedComments.has(String(post.id));
                 const comments = guildForumCommentsByPost.get(String(post.id)) || [];
-                const imageMarkup = post.hasImage ? `<div class="guild-forum-post-photo-wrap"><img class="guild-forum-post-photo" src="/api/forum?imageFor=${encodeURIComponent(post.id)}" alt="Guild photo attached to ${escapeHTML(post.title)}" loading="lazy"></div>` : '';
+                const imageMarkup = post.hasImage ? `<div class="guild-forum-post-photo-wrap"><img class="guild-forum-post-photo" src="/api/forum?imageFor=${encodeURIComponent(post.id)}" alt="Image or animated GIF attached to ${escapeHTML(post.title)}" loading="lazy"></div>` : '';
                 const postEditing = guildForumEditingPostId === String(post.id) && post.canEdit;
                 const actionMarkup = `${post.pinned ? '<span title="Pinned by an administrator">Pinned</span>' : ''}${post.canEdit ? `<button type="button" data-forum-edit-post="${escapeHTML(post.id)}" title="Edit your post">Edit</button>` : ''}${post.canDelete ? `<button type="button" data-forum-delete-post="${escapeHTML(post.id)}" title="Remove post">Remove</button>` : ''}`;
                 const contentMarkup = postEditing ? renderGuildForumPostEditForm(post) : `<h4>${escapeHTML(post.title)}</h4>${post.body ? `<p class="guild-forum-post-body">${escapeHTML(post.body)}</p>` : ''}${imageMarkup}`;
@@ -9483,7 +9498,7 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
                 const author = guildPresenceByDiscordId.get(String(item.authorDiscordId)) || { id:item.authorDiscordId, pantheonName:item.authorName || 'Member' };
                 const name = item.authorName || author.pantheonName || 'Member';
                 const children = byParent.get(String(item.id)) || [];
-                const photo = item.hasImage ? `<div class="guild-forum-comment-photo-wrap"><img class="guild-forum-comment-photo" src="/api/forum?commentImageFor=${encodeURIComponent(item.id)}" alt="Photo attached to ${escapeHTML(name)}'s reply" loading="lazy"></div>` : '';
+                const photo = item.hasImage ? `<div class="guild-forum-comment-photo-wrap"><img class="guild-forum-comment-photo" src="/api/forum?commentImageFor=${encodeURIComponent(item.id)}" alt="Image or animated GIF attached to ${escapeHTML(name)}'s reply" loading="lazy"></div>` : '';
                 const editing = guildForumEditingCommentId === String(item.id) && item.canEdit;
                 const editMarkup = editing ? renderGuildForumCommentEditForm({ ...item, postId }) : `${item.body ? `<p>${escapeHTML(item.body)}</p>` : ''}${photo}`;
                 const actionMarkup = `${item.canEdit ? `<button type="button" data-forum-edit-comment="${escapeHTML(item.id)}" data-forum-post="${escapeHTML(postId)}">Edit</button>` : ''}${item.canDelete ? `<button type="button" data-forum-delete-comment="${escapeHTML(item.id)}" data-forum-post="${escapeHTML(postId)}">Remove</button>` : ''}`;
@@ -9491,7 +9506,7 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
             }).join('');
             const top = byParent.get('') || [];
             const replyPhoto = guildForumReplyPhotosByPost.get(String(postId)) || '';
-            return `<div class="guild-forum-comment-list">${draw(top) || '<small class="guild-forum-no-comments">No replies yet. Be the first to respond.</small>'}</div><form class="guild-forum-comment-form" data-forum-comment-form="${escapeHTML(postId)}"><div class="guild-forum-reply-target" id="guild-forum-reply-target-${escapeHTML(postId)}" hidden></div><textarea rows="2" maxlength="1500" placeholder="Write a reply…" aria-label="Write a reply"></textarea><div class="guild-forum-comment-attachment"><label class="guild-forum-comment-photo-picker">Attach photo<input type="file" accept="image/jpeg,image/png,image/webp" data-forum-reply-photo-input="${escapeHTML(postId)}" hidden></label><span class="guild-forum-comment-photo-name">${replyPhoto ? 'Photo attached' : 'No photo attached'}</span><button type="button" class="guild-forum-comment-photo-clear" data-forum-clear-reply-photo="${escapeHTML(postId)}" ${replyPhoto ? '' : 'hidden'}>Remove</button><span class="guild-forum-comment-photo-status" role="status" aria-live="polite"></span></div><img class="guild-forum-comment-photo-preview" alt="Reply photo preview" src="${replyPhoto}" ${replyPhoto ? '' : 'hidden'}><button type="submit" class="btn btn-secondary">Reply ↗</button></form>`;
+            return `<div class="guild-forum-comment-list">${draw(top) || '<small class="guild-forum-no-comments">No replies yet. Be the first to respond.</small>'}</div><form class="guild-forum-comment-form" data-forum-comment-form="${escapeHTML(postId)}"><div class="guild-forum-reply-target" id="guild-forum-reply-target-${escapeHTML(postId)}" hidden></div><textarea rows="2" maxlength="1500" placeholder="Write a reply…" aria-label="Write a reply"></textarea><div class="guild-forum-comment-attachment"><label class="guild-forum-comment-photo-picker">Attach photo or GIF<input type="file" accept="image/gif,image/jpeg,image/png,image/webp,.gif,.jpg,.jpeg,.png,.webp" data-forum-reply-photo-input="${escapeHTML(postId)}" hidden></label><span class="guild-forum-comment-photo-name">${replyPhoto ? 'Attachment ready' : 'No attachment'}</span><button type="button" class="guild-forum-comment-photo-clear" data-forum-clear-reply-photo="${escapeHTML(postId)}" ${replyPhoto ? '' : 'hidden'}>Remove</button><span class="guild-forum-comment-photo-status" role="status" aria-live="polite"></span></div><img class="guild-forum-comment-photo-preview" alt="Reply photo preview" src="${replyPhoto}" ${replyPhoto ? '' : 'hidden'}><button type="submit" class="btn btn-secondary">Reply ↗</button></form>`;
         }
         async function loadGuildForum(reset=true) {
             if (guildForumLoading) return;
@@ -9549,7 +9564,7 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
         async function submitGuildForumComment(postId,form) {
             const input = form.querySelector('textarea'); const text = String(input?.value || '').trim();
             const imageDataUrl = guildForumReplyPhotosByPost.get(String(postId)) || '';
-            if (!text && !imageDataUrl) { form.querySelector('.guild-forum-comment-photo-status')?.replaceChildren(document.createTextNode('Write a reply or attach a photo.')); return; }
+            if (!text && !imageDataUrl) { form.querySelector('.guild-forum-comment-photo-status')?.replaceChildren(document.createTextNode('Write a reply or attach a photo or GIF.')); return; }
             const submit = form.querySelector('button[type="submit"]'); if (submit) { submit.disabled=true; submit.textContent='Sending…'; }
             try {
                 const response = await fetch('/api/forum',{ method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({ type:'comment',postId,body:text,imageDataUrl,parentCommentId:guildForumReplyTargets.get(postId)?.id || '' }) });
@@ -9569,7 +9584,7 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
             const title = String(document.getElementById('guild-forum-title-input')?.value || '').trim();
             const body = String(document.getElementById('guild-forum-body-input')?.value || '').trim();
             const status = document.getElementById('guild-forum-post-status'); const submit = document.getElementById('guild-forum-publish');
-            if (!title || (!body && !guildForumPhotoDataUrl)) { if (status) status.textContent='Add a title and some text or a photo.'; return; }
+            if (!title || (!body && !guildForumPhotoDataUrl)) { if (status) status.textContent='Add a title and some text or an attachment.'; return; }
             if (submit) { submit.disabled=true; submit.textContent='Publishing…'; }
             if (status) status.textContent='Sending to the Guild Forum…';
             try {
@@ -13875,7 +13890,7 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
 
         const LANDING_PREFERENCE_KEY = 'pantheon-tracker-default-landing-v1';
         const LANDING_OPTIONS = ['overview', 'tracker-personal', 'team-builder', 'card-database', 'member-roster', 'salary'];
-        const PANTHEON_TOOLS_VERSION = 'v1.6.9-r52';
+        const PANTHEON_TOOLS_VERSION = 'v1.6.9-r53';
         // Recent patch releases are intentionally silent. Keep the welcome/release modal
         // disabled for this build; profile and weekly-report prompts remain independent.
         const WELCOME_RELEASE_MODAL_ENABLED = false;
@@ -14615,7 +14630,7 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
 
 <script id="pantheon-release-auto-refresh">
 (() => {
-  const CURRENT_BUILD = '1.6.9-r52'; // Keep in sync with PANTHEON_TOOLS_VERSION and /version.json.
+  const CURRENT_BUILD = '1.6.9-r53'; // Keep in sync with PANTHEON_TOOLS_VERSION and /version.json.
   function parseBuildVersion(value) {
     const match = String(value || '').trim().match(/^v?(\d+)\.(\d+)\.(\d+)(?:-r(\d+))?$/i);
     if (!match) return null;

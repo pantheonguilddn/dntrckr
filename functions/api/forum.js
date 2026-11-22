@@ -4,7 +4,8 @@ import { loadCommunityDirectory, findConfirmedMemberByDiscordId } from '../_util
 const POST_CATEGORIES = new Set(['achievement','raid','announcement','party','general']);
 const MAX_TITLE = 100;
 const MAX_BODY = 2200;
-const MAX_IMAGE_DATA = 360000; // roughly 270 KB after base64 encoding
+const MAX_IMAGE_DATA = 360000; // existing compressed JPEG/PNG/WebP allowance (~270 KB)
+const MAX_GIF_DATA = 1398200; // approximately 1 MiB original GIF, kept safely below D1's 2 MB row limit
 const WINDOW_MS = 10 * 60 * 1000;
 let forumSchemaPromise = null;
 
@@ -77,6 +78,26 @@ async function getActor(env, session) {
   return { discordId, member, members, role:String(enabled.role || 'member') };
 }
 
+
+function parseForumAttachmentDataUrl(value, label) {
+  const dataUrl = String(value || '');
+  if (!dataUrl) return { data:'', mime:'', error:'' };
+  const match = dataUrl.match(/^data:(image\/(?:jpeg|png|webp|gif));base64,([A-Za-z0-9+/=]+)$/);
+  if (!match) return { error:`${label} must be JPEG, PNG, WebP, or GIF.` };
+  const mime = match[1];
+  const encoded = match[2];
+  if (mime === 'image/gif') {
+    if (dataUrl.length > MAX_GIF_DATA) return { error:`${label} GIFs must be 1 MiB or smaller so they fit safely in forum storage.`, status:413 };
+    try {
+      const header = atob(encoded.slice(0, 12));
+      if (!header.startsWith('GIF87a') && !header.startsWith('GIF89a')) return { error:'The selected GIF file is invalid.', status:415 };
+    } catch (_) { return { error:'The selected GIF file is invalid.', status:415 }; }
+  } else if (dataUrl.length > MAX_IMAGE_DATA) {
+    return { error:`${label} photos must be compressed JPEG, PNG, or WebP images under about 270 KB.`, status:413 };
+  }
+  return { data:encoded, mime, error:'' };
+}
+
 function cleanText(value, max) {
   return String(value || '').normalize('NFKC').replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '').trim().slice(0,max);
 }
@@ -110,8 +131,9 @@ export async function onRequestGet({ request, env, data }) {
       const binary = atob(encoded);
       const bytes = new Uint8Array(binary.length);
       for (let index = 0; index < binary.length; index++) bytes[index] = binary.charCodeAt(index);
+      const postMime = /^image\/(jpeg|png|webp|gif)$/.test(String(row.image_mime || '')) ? String(row.image_mime) : 'image/jpeg';
       return new Response(bytes, { status:200, headers:{
-        'Content-Type':String(row.image_mime || 'image/jpeg'),
+        'Content-Type':postMime,
         'Cache-Control':'private, max-age=300',
         'X-Content-Type-Options':'nosniff',
         'Content-Disposition':'inline'
@@ -131,7 +153,7 @@ export async function onRequestGet({ request, env, data }) {
       const binary = atob(encoded);
       const bytes = new Uint8Array(binary.length);
       for (let index = 0; index < binary.length; index++) bytes[index] = binary.charCodeAt(index);
-      const mime = /^image\/(jpeg|png|webp)$/.test(String(row.image_mime || '')) ? String(row.image_mime) : 'image/jpeg';
+      const mime = /^image\/(jpeg|png|webp|gif)$/.test(String(row.image_mime || '')) ? String(row.image_mime) : 'image/jpeg';
       return new Response(bytes, { status:200, headers:{
         'Content-Type':mime,
         'Cache-Control':'private, max-age=300',
@@ -198,17 +220,11 @@ export async function onRequestPost({ request, env, data }) {
       if (!POST_CATEGORIES.has(category)) return jsonResponse({ error:'Choose a valid Guild Forum category.' },400);
       if (category === 'announcement' && actor.role !== 'admin') return jsonResponse({ error:'Only administrators can publish guild announcements. You can still post achievements, runs, party calls, and general discussions.' },403);
       if (!title) return jsonResponse({ error:'Add a title to your post.' },400);
-      if (!text && !imageDataUrl) return jsonResponse({ error:'Add some text or a photo to your post.' },400);
-      let imageData = '', imageMime = '';
-      if (imageDataUrl) {
-        if (imageDataUrl.length > MAX_IMAGE_DATA || !/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(imageDataUrl)) {
-          return jsonResponse({ error:'Guild photos must be compressed JPEG, PNG, or WebP images under about 270 KB. Choose a smaller photo.' },413);
-        }
-        const comma = imageDataUrl.indexOf(',');
-        imageMime = imageDataUrl.slice(5,imageDataUrl.indexOf(';'));
-        imageData = imageDataUrl.slice(comma + 1);
-        if (!imageData || imageData.length > MAX_IMAGE_DATA - 64) return jsonResponse({ error:'Photo is too large. Choose a smaller image.' },413);
-      }
+      if (!text && !imageDataUrl) return jsonResponse({ error:'Add some text or an attachment to your post.' },400);
+      const attachment = parseForumAttachmentDataUrl(imageDataUrl,'Guild Forum attachment');
+      if (attachment.error) return jsonResponse({ error:attachment.error },attachment.status || 415);
+      const imageData = attachment.data;
+      const imageMime = attachment.mime;
       const recent = await env.PANTHEON_DB.prepare('SELECT COUNT(*) AS n FROM guild_forum_posts WHERE author_discord_id = ? AND created_at >= ? AND is_deleted = 0').bind(actor.discordId,now - WINDOW_MS).first();
       if (Number(recent?.n) >= 8) return jsonResponse({ error:'Please wait before creating another post. The Guild Forum has a short posting limit.' },429);
       const id = crypto.randomUUID();
@@ -223,17 +239,11 @@ export async function onRequestPost({ request, env, data }) {
       const text = cleanText(body?.body,1500);
       const parentCommentId = cleanText(body?.parentCommentId,80);
       const imageDataUrl = String(body?.imageDataUrl || '');
-      if (!postId || (!text && !imageDataUrl)) return jsonResponse({ error:'Choose a post and write a reply or attach a photo.' },400);
-      let imageData = '', imageMime = '';
-      if (imageDataUrl) {
-        if (imageDataUrl.length > MAX_IMAGE_DATA || !/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(imageDataUrl)) {
-          return jsonResponse({ error:'Reply photos must be compressed JPEG, PNG, or WebP images under about 270 KB. Choose a smaller photo.' },413);
-        }
-        const comma = imageDataUrl.indexOf(',');
-        imageMime = imageDataUrl.slice(5,imageDataUrl.indexOf(';'));
-        imageData = imageDataUrl.slice(comma + 1);
-        if (!imageData || imageData.length > MAX_IMAGE_DATA - 64) return jsonResponse({ error:'Reply photo is too large. Choose a smaller image.' },413);
-      }
+      if (!postId || (!text && !imageDataUrl)) return jsonResponse({ error:'Choose a post and write a reply or attach a photo or GIF.' },400);
+      const attachment = parseForumAttachmentDataUrl(imageDataUrl,'Reply attachment');
+      if (attachment.error) return jsonResponse({ error:attachment.error },attachment.status || 415);
+      const imageData = attachment.data;
+      const imageMime = attachment.mime;
       const post = await env.PANTHEON_DB.prepare('SELECT id FROM guild_forum_posts WHERE id = ? AND is_deleted = 0 LIMIT 1').bind(postId).first();
       if (!post) return jsonResponse({ error:'That guild forum post no longer exists.' },404);
       if (parentCommentId) {
@@ -307,7 +317,7 @@ export async function onRequestPatch({ request, env, data }) {
       const existing = await env.PANTHEON_DB.prepare('SELECT id, author_discord_id, image_data FROM guild_forum_posts WHERE id = ? AND is_deleted = 0 LIMIT 1').bind(postId).first();
       if (!existing) return jsonResponse({ error:'Post not found.' },404);
       if (String(existing.author_discord_id) !== actor.discordId) return jsonResponse({ error:'You can only edit your own post.' },403);
-      if (!text && !String(existing.image_data || '')) return jsonResponse({ error:'A post must contain text or an attached photo.' },400);
+      if (!text && !String(existing.image_data || '')) return jsonResponse({ error:'A post must contain text or an attached image/GIF.' },400);
       const result = await env.PANTHEON_DB.prepare(`UPDATE guild_forum_posts SET category = ?, title = ?, body = ?, updated_at = ? WHERE id = ? AND author_discord_id = ? AND is_deleted = 0`)
         .bind(category,title,text,now,postId,actor.discordId).run();
       if (Number(result?.meta?.changes) !== 1) return jsonResponse({ error:'Post could not be updated. Refresh and try again.' },409);
@@ -323,7 +333,7 @@ export async function onRequestPatch({ request, env, data }) {
         WHERE c.id = ? AND c.is_deleted = 0 LIMIT 1`).bind(commentId).first();
       if (!existing || Number(existing.post_deleted) === 1) return jsonResponse({ error:'Reply not found.' },404);
       if (String(existing.author_discord_id) !== actor.discordId) return jsonResponse({ error:'You can only edit your own reply.' },403);
-      if (!text && !String(existing.image_data || '')) return jsonResponse({ error:'A reply must contain text or an attached photo.' },400);
+      if (!text && !String(existing.image_data || '')) return jsonResponse({ error:'A reply must contain text or an attached image/GIF.' },400);
       const result = await env.PANTHEON_DB.prepare(`UPDATE guild_forum_comments SET body = ? WHERE id = ? AND author_discord_id = ? AND is_deleted = 0`)
         .bind(text,commentId,actor.discordId).run();
       if (Number(result?.meta?.changes) !== 1) return jsonResponse({ error:'Reply could not be updated. Refresh and try again.' },409);
