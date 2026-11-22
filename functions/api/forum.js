@@ -108,7 +108,7 @@ function parseForumAttachmentDataUrl(value, label) {
     } catch (_) { return { error:'The selected GIF file is invalid.', status:415 }; }
     const chunks = [];
     for (let offset = 0; offset < encoded.length; offset += GIF_CHUNK_CHARS) chunks.push(encoded.slice(offset, offset + GIF_CHUNK_CHARS));
-    const marker = `${GIF_CHUNK_PREFIX}${chunks.length}:${byteLength}`;
+    const marker = `${GIF_LEGACY_CHUNK_PREFIX}${chunks.length}:${byteLength}`;
     return { data:marker, mime, chunks, error:'' };
   }
   if (dataUrl.length > MAX_IMAGE_DATA) {
@@ -137,9 +137,25 @@ function base64ToBytes(encoded) {
   return bytes;
 }
 function asChunkBytes(value) {
+  // D1 reads BLOB columns as ordinary numeric arrays (Array.from), even when
+  // the value was originally written as an ArrayBuffer or typed-array view.
+  if (Array.isArray(value)) {
+    const bytes = new Uint8Array(value.length);
+    for (let index = 0; index < value.length; index++) {
+      const byte = value[index];
+      if (!Number.isInteger(byte) || byte < 0 || byte > 255) {
+        throw new Error('The stored GIF attachment chunk contains invalid byte values.');
+      }
+      bytes[index] = byte;
+    }
+    return bytes;
+  }
   if (value instanceof Uint8Array) return value;
   if (value instanceof ArrayBuffer) return new Uint8Array(value);
   if (ArrayBuffer.isView(value)) return new Uint8Array(value.buffer, value.byteOffset, value.byteLength);
+  if (value && typeof value === 'object' && value.type === 'Buffer' && Array.isArray(value.data)) {
+    return asChunkBytes(value.data);
+  }
   if (typeof value === 'string') return base64ToBytes(value);
   throw new Error('The stored GIF attachment chunk is unreadable.');
 }
@@ -158,7 +174,10 @@ async function loadAttachmentBytes(env, kind, attachmentId, storedValue, mime) {
     const prefix = binaryMode ? GIF_BINARY_CHUNK_PREFIX : GIF_LEGACY_CHUNK_PREFIX;
     const marker = stored.slice(prefix.length).split(':');
     const expectedChunks = Math.max(0, Number(marker[0]) || 0);
-    if (!expectedChunks || expectedChunks > 64) throw new Error('The stored GIF attachment index is invalid.');
+    const expectedByteLength = Math.max(0, Number(marker[1]) || 0);
+    if (!expectedChunks || expectedChunks > 64 || expectedByteLength > MAX_GIF_BYTES) {
+      throw new Error('The stored GIF attachment index is invalid.');
+    }
     const result = await env.PANTHEON_DB.prepare(`
       SELECT chunk_index, chunk_data FROM guild_forum_attachment_chunks
       WHERE attachment_kind = ? AND attachment_id = ?
@@ -168,10 +187,17 @@ async function loadAttachmentBytes(env, kind, attachmentId, storedValue, mime) {
     if (rows.length !== expectedChunks || rows.some((row, index) => Number(row.chunk_index) !== index)) {
       throw new Error('The GIF attachment is incomplete in forum storage.');
     }
-    if (!binaryMode && rows.every(row => typeof row.chunk_data === 'string')) {
-      return base64ToBytes(rows.map(row => String(row.chunk_data || '')).join(''));
+    const bytes = !binaryMode && rows.every(row => typeof row.chunk_data === 'string')
+      ? base64ToBytes(rows.map(row => String(row.chunk_data || '')).join(''))
+      : concatenateByteChunks(rows.map(row => asChunkBytes(row.chunk_data)));
+    if (expectedByteLength && bytes.byteLength !== expectedByteLength) {
+      throw new Error('The stored GIF attachment length does not match its upload record.');
     }
-    return concatenateByteChunks(rows.map(row => asChunkBytes(row.chunk_data)));
+    const signature = String.fromCharCode(...bytes.subarray(0, 6));
+    if (signature !== 'GIF87a' && signature !== 'GIF89a') {
+      throw new Error('The stored GIF attachment does not contain a valid GIF header.');
+    }
+    return bytes;
   }
   // Backward compatibility for the first GIF-capable release (base64 in image_data)
   // and all existing compressed JPEG/PNG/WebP attachments.

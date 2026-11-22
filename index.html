@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Pantheon Tools v1.6.9-r54</title>
+    <title>Pantheon Tools v1.6.9-r56</title>
     <style>
         body {
             font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
@@ -4508,6 +4508,7 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
                 <div class="salary-receipt-payout"><span>Payout per member:</span><span id="out-split" class="receipt-highlight">0.00g</span></div>
             </div>
             <div class="modal-actions">
+                <button class="btn btn-secondary" type="button" onclick="clearSalaryCalculator()" aria-label="Clear calculator inputs and restore default values">Clear</button>
                 <button class="btn btn-cloud" type="button" onclick="shareSalaryReceiptAsImage()">📸 Share Receipt</button>
                 <button class="btn btn-secondary" type="button" onclick="closeModal('salary-modal')">Close</button>
             </div>
@@ -11903,6 +11904,21 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
             document.getElementById('out-split').textContent = split.toFixed(2) + 'g';
         }
 
+        function clearSalaryCalculator() {
+            const defaults = {
+                'calc-income': '',
+                'calc-members': '8',
+                'calc-stamps': '',
+                'calc-stamp-rate': '5',
+                'calc-cut-pct': '5'
+            };
+            Object.entries(defaults).forEach(([id, value]) => {
+                const field = document.getElementById(id);
+                if (field) field.value = value;
+            });
+            calculateSalary();
+        }
+
         function openSalaryModal() {
             document.getElementById('calc-income').value = '';
             document.getElementById('calc-stamps').value = '';
@@ -13953,7 +13969,7 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
 
         const LANDING_PREFERENCE_KEY = 'pantheon-tracker-default-landing-v1';
         const LANDING_OPTIONS = ['overview', 'tracker-personal', 'team-builder', 'card-database', 'member-roster', 'salary'];
-        const PANTHEON_TOOLS_VERSION = 'v1.6.9-r54';
+        const PANTHEON_TOOLS_VERSION = 'v1.6.9-r56';
         // Recent patch releases are intentionally silent. Keep the welcome/release modal
         // disabled for this build; profile and weekly-report prompts remain independent.
         const WELCOME_RELEASE_MODAL_ENABLED = false;
@@ -14693,7 +14709,7 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
 
 <script id="pantheon-release-auto-refresh">
 (() => {
-  const CURRENT_BUILD = '1.6.9-r54'; // Keep in sync with PANTHEON_TOOLS_VERSION and /version.json.
+  const CURRENT_BUILD = '1.6.9-r56'; // Keep in sync with PANTHEON_TOOLS_VERSION and /version.json.
   function parseBuildVersion(value) {
     const match = String(value || '').trim().match(/^v?(\d+)\.(\d+)\.(\d+)(?:-r(\d+))?$/i);
     if (!match) return null;
