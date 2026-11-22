@@ -193,7 +193,7 @@ CREATE TABLE IF NOT EXISTS guild_member_profiles (
   updated_at INTEGER NOT NULL DEFAULT 0
 );
 
--- Guild-wide forum. Photo data is resized client-side; animated GIFs are stored as original base64 image data.
+-- Guild-wide forum. Photo data is resized client-side and stored as compact base64 JPEG text.
 CREATE TABLE IF NOT EXISTS guild_forum_posts (
   id TEXT PRIMARY KEY,
   author_discord_id TEXT NOT NULL,
