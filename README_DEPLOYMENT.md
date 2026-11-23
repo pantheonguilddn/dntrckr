@@ -1,23 +1,21 @@
-# Deployment — Pantheon Tools v1.6.9-r56
+# Deployment — Pantheon Tools v1.6.9-r58
 
-Deploy the complete extracted package to the existing Cloudflare Pages project `dntrckr` using the established Wrangler or connected Git workflow.
+Deploy the complete package contents to the existing Cloudflare Pages project `dntrckr`.
 
 ```powershell
 npx wrangler pages deploy . --project-name=dntrckr
 ```
 
-Keep the existing `PANTHEON_DB` D1 binding, Discord OAuth settings, secrets, and environment variables unchanged. Do not create a new Pages project, reset D1, clear browser storage, or run manual SQL. This release requires no D1 migration.
+Keep the current `PANTHEON_DB` D1 binding, Discord OAuth configuration, secrets, and environment variables unchanged. Do not create a new Pages project, reset D1, clear browser storage, replace the database, or run destructive SQL.
 
-After deployment, confirm `https://dntrckr.pages.dev/version.json` reports `1.6.9-r56`. The page title, `PANTHEON_TOOLS_VERSION`, auto-refresh `CURRENT_BUILD`, and `version.json` markers are synchronized.
+## r58 permission and sync update
 
-## Included fixes
+- Character checkboxes and bounty notes are editable only by the authenticated owner of that registered character. Admin View does not override this.
+- The bootstrap administrator can still edit their own registered characters as a participant. Other members remain visible to admins, and the existing Admin tools remain available.
+- Server-side D1 authorization rejects foreign progress writes even if an older browser sends the former Admin View override header.
+- Pending foreign-character edits from older local queues are discarded at startup, then canonical server progress is reloaded.
+- Automatic daily/weekly catch-up touches only the authenticated member's own registered characters and uses the existing Manila reset boundaries. Each member catches up on their next open/sync; Admin View no longer performs a guild-wide reset.
 
-- Guild Forum GIFs now reconstruct D1 BLOB chunks returned as numeric arrays, and the legacy base64-chunk marker remains supported. The API verifies the stored byte count and GIF signature before serving an inline `image/gif` response. Existing GIF posts/replies do not need to be re-uploaded.
-- Salary Calculator now has a Clear button. It clears income/stamp entries, restores 8 members, 5g stamp rate, and 5% holder cut, then recalculates the receipt.
-- The r54 automatic weekly/daily reset recovery is preserved. A member who missed Saturday should open Pantheon and let the normal sync/save acknowledgement finish.
+No D1 schema migration, manual SQL, or browser-storage clearing is required. See `Pantheon_Tools_v1.6.9-r58_DEPLOYMENT_INSTRUCTIONS.md` for the post-deployment checklist and reset behavior.
 
-## Verification
-
-Open an existing GIF post and a reply/nested reply after deployment and confirm each animates. Publish one new GIF post and reply, refresh, and verify them again. For Salary Calculator, enter temporary values and press Clear; confirm the defaults and zeroed receipt return. JPEG/PNG/WebP rendering is retained.
-
-No live Cloudflare deployment or production D1 test was performed.
+r57 Activity Insights, r56 GIF and Salary Calculator fixes, and prior forum/profile features remain included. The package was checked locally; it was not deployed or tested against the live Cloudflare D1 database.

@@ -192,8 +192,8 @@ function registrationNames(member) {
 
 /**
  * Protect the canonical Member Roster, its projected Tracker rosters, and character jobs
- * when a regular member writes the shared `pantheon-main` record. Normal task/cell updates
- * remain unrestricted; registration metadata is limited to the signed-in owner's entry.
+ * when a regular member writes the shared `pantheon-main` record. Character progress,
+ * archives, timing, and reset markers are limited to the signed-in owner's registered data.
  * Returns a user-facing violation string or an empty string when permitted.
  */
 export function registrationWriteViolation(previousRecord, nextRecord, session, options = {}) {
@@ -205,8 +205,8 @@ export function registrationWriteViolation(previousRecord, nextRecord, session, 
   const confirmedDiscordOwners = sessionDiscordId ? arr(before.memberDirectory).filter(member => String(member?.profileConfirmedDiscordId || '').trim() === sessionDiscordId) : [];
   if (!initialCandidates.length && confirmedDiscordOwners.length !== 1) return 'Your Discord identity could not be linked to a member name. Ask an administrator to configure your roster match.';
 
-  // Reset markers are administrator-owned globally. Regular members use a separate
-  // per-roster marker so automatic resets cannot advance the whole guild's reset state.
+  // Guild-wide reset markers are system-owned. Participants update only their own
+  // per-roster marker, so no member can advance the guild-wide reset state.
   const beforeDailyReset = Number(previousRecord?.lastDailyReset) || 0;
   const afterDailyReset = Number(nextRecord?.lastDailyReset) || 0;
   const beforeWeeklyReset = Number(previousRecord?.lastWeeklyReset) || 0;
@@ -394,7 +394,7 @@ export function registrationWriteViolation(previousRecord, nextRecord, session, 
   const afterCells = obj(nextRecord?.cells);
   for (const characterName of new Set([...Object.keys(beforeCells), ...Object.keys(afterCells)])) {
     if (stable(obj(beforeCells[characterName])) !== stable(obj(afterCells[characterName])) && !allowedCharacterNames.has(key(characterName))) {
-      return `You can view progress for "${String(characterName).slice(0, 40)}", but only its registered owner or an administrator can change it.`;
+      return `You can view progress for "${String(characterName).slice(0, 40)}", but only its registered owner can change it.`;
     }
   }
 

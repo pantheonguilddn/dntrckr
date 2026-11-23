@@ -107,6 +107,22 @@ CREATE INDEX IF NOT EXISTS idx_character_timing_week ON character_completion_tim
 CREATE INDEX IF NOT EXISTS idx_character_timing_character_at ON character_completion_timing(character_key, at);
 CREATE INDEX IF NOT EXISTS idx_character_timing_at ON character_completion_timing(at);
 
+-- Append-only checkbox completion events used for member-facing activity distribution.
+-- Events are retained for a rolling 42-day window and deduplicated by their original timestamp.
+CREATE TABLE IF NOT EXISTS character_activity_events (
+  character_key TEXT NOT NULL,
+  week_key TEXT NOT NULL,
+  task_key TEXT NOT NULL,
+  task_name TEXT NOT NULL DEFAULT '',
+  at INTEGER NOT NULL,
+  owner_key TEXT NOT NULL DEFAULT '',
+  PRIMARY KEY (character_key, week_key, task_key, at)
+);
+CREATE INDEX IF NOT EXISTS idx_character_activity_week ON character_activity_events(week_key);
+CREATE INDEX IF NOT EXISTS idx_character_activity_character_at ON character_activity_events(character_key, at);
+CREATE INDEX IF NOT EXISTS idx_character_activity_at ON character_activity_events(at);
+CREATE TABLE IF NOT EXISTS character_activity_meta (id INTEGER PRIMARY KEY CHECK (id = 1), tracking_started_at INTEGER NOT NULL DEFAULT 0);
+
 CREATE TABLE IF NOT EXISTS tracker_storage_changes (
   change_type TEXT NOT NULL CHECK (change_type IN ('cell', 'timing', 'full', 'feed')),
   character_key TEXT NOT NULL DEFAULT '',

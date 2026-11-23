@@ -10,6 +10,27 @@ export function taskKey(value) {
   return String(value || '').normalize('NFKC').trim().toLocaleLowerCase();
 }
 
+let characterActivitySchemaPromise = null;
+export async function getCharacterActivityTrackingStartedAt(env) {
+  const db = env?.PANTHEON_DB;
+  if (!db) throw new Error('The Pantheon D1 binding is unavailable.');
+  if (!characterActivitySchemaPromise) {
+    characterActivitySchemaPromise = (async () => {
+      await db.batch([
+        db.prepare(`CREATE TABLE IF NOT EXISTS character_activity_events (character_key TEXT NOT NULL, week_key TEXT NOT NULL, task_key TEXT NOT NULL, task_name TEXT NOT NULL DEFAULT '', at INTEGER NOT NULL, owner_key TEXT NOT NULL DEFAULT '', PRIMARY KEY (character_key, week_key, task_key, at))`),
+        db.prepare(`CREATE INDEX IF NOT EXISTS idx_character_activity_week ON character_activity_events(week_key)`),
+        db.prepare(`CREATE INDEX IF NOT EXISTS idx_character_activity_character_at ON character_activity_events(character_key, at)`),
+        db.prepare(`CREATE INDEX IF NOT EXISTS idx_character_activity_at ON character_activity_events(at)`),
+        db.prepare(`CREATE TABLE IF NOT EXISTS character_activity_meta (id INTEGER PRIMARY KEY CHECK (id = 1), tracking_started_at INTEGER NOT NULL DEFAULT 0)`),
+        db.prepare(`INSERT OR IGNORE INTO character_activity_meta (id, tracking_started_at) VALUES (1, ?)`).bind(Date.now())
+      ]);
+      const row = await db.prepare('SELECT tracking_started_at FROM character_activity_meta WHERE id = 1 LIMIT 1').first();
+      return Number(row?.tracking_started_at) || Date.now();
+    })().catch(error => { characterActivitySchemaPromise = null; throw error; });
+  }
+  return await characterActivitySchemaPromise;
+}
+
 
 // Provision the additive player-storage tables automatically on the first authenticated
 // administrator startup. This keeps deployment to one Pages ZIP: no separate D1 console
@@ -28,6 +49,11 @@ export async function ensureCharacterStorageSchema(env) {
     `CREATE INDEX IF NOT EXISTS idx_character_timing_week ON character_completion_timing(week_key)`,
     `CREATE INDEX IF NOT EXISTS idx_character_timing_character_at ON character_completion_timing(character_key, at)`,
     `CREATE INDEX IF NOT EXISTS idx_character_timing_at ON character_completion_timing(at)`,
+    `CREATE TABLE IF NOT EXISTS character_activity_events (character_key TEXT NOT NULL, week_key TEXT NOT NULL, task_key TEXT NOT NULL, task_name TEXT NOT NULL DEFAULT '', at INTEGER NOT NULL, owner_key TEXT NOT NULL DEFAULT '', PRIMARY KEY (character_key, week_key, task_key, at))`,
+    `CREATE INDEX IF NOT EXISTS idx_character_activity_week ON character_activity_events(week_key)`,
+    `CREATE INDEX IF NOT EXISTS idx_character_activity_character_at ON character_activity_events(character_key, at)`,
+    `CREATE INDEX IF NOT EXISTS idx_character_activity_at ON character_activity_events(at)`,
+    `CREATE TABLE IF NOT EXISTS character_activity_meta (id INTEGER PRIMARY KEY CHECK (id = 1), tracking_started_at INTEGER NOT NULL DEFAULT 0)`,
     `CREATE TABLE IF NOT EXISTS tracker_storage_changes (change_type TEXT NOT NULL CHECK (change_type IN ('cell','timing','full','feed')), character_key TEXT NOT NULL DEFAULT '', task_key TEXT NOT NULL DEFAULT '', week_key TEXT NOT NULL DEFAULT '', revision INTEGER NOT NULL, PRIMARY KEY (change_type, character_key, task_key, week_key))`,
     `CREATE INDEX IF NOT EXISTS idx_tracker_storage_changes_type_revision ON tracker_storage_changes(change_type, revision)`,
     `CREATE TABLE IF NOT EXISTS tracker_storage_meta (id INTEGER PRIMARY KEY CHECK (id = 1), migration_complete INTEGER NOT NULL DEFAULT 0 CHECK (migration_complete IN (0,1)), migration_in_progress INTEGER NOT NULL DEFAULT 0 CHECK (migration_in_progress IN (0,1)), migration_lock_until INTEGER NOT NULL DEFAULT 0, migration_lock_token TEXT NOT NULL DEFAULT '', schema_version INTEGER NOT NULL DEFAULT 1, revision INTEGER NOT NULL DEFAULT 0, updated_at INTEGER NOT NULL DEFAULT 0, migration_at INTEGER NOT NULL DEFAULT 0, directory_signature TEXT NOT NULL DEFAULT '', analytics_tracking_enabled INTEGER NOT NULL DEFAULT 0 CHECK (analytics_tracking_enabled IN (0,1)), analytics_history_cleared_at INTEGER NOT NULL DEFAULT 0)`,
@@ -222,8 +248,37 @@ export async function hydrateCharacterProgress(env, record) {
     if (!completionTiming[weekKey][characterName]) completionTiming[weekKey][characterName] = {};
     completionTiming[weekKey][characterName][taskName] = { state: row.state === 'done' ? 'done' : 'open', at: Number(row.at) || 0, ownerKey: String(row.owner_key || '') };
   }
+  let activityTrackingStartedAt = 0;
+  const completionEvents = [];
+  try {
+    activityTrackingStartedAt = await getCharacterActivityTrackingStartedAt(env);
+    const activityRows = await env.PANTHEON_DB.prepare(`
+      SELECT o.character_name, e.week_key, e.task_key, e.task_name, e.at, e.owner_key,
+             d.task_name AS definition_name
+      FROM character_activity_events e
+      JOIN character_owners o ON o.character_key = e.character_key
+      LEFT JOIN tracker_task_definitions d ON d.task_key = e.task_key
+      WHERE e.at >= ? AND e.at >= ?
+      ORDER BY e.at DESC
+      LIMIT 6000
+    `).bind(cutoff, clearedAt).all();
+    for (const row of activityRows.results || []) {
+      const characterName = String(row.character_name || '').trim();
+      const taskName = String(row.task_name || row.definition_name || row.task_key || '').trim();
+      const weekKey = String(row.week_key || '');
+      const at = Number(row.at) || 0;
+      if (!characterName || !taskName || !weekKey || at < cutoff || at < clearedAt) continue;
+      completionEvents.push({ characterName, weekKey, taskName, at, ownerKey:String(row.owner_key || '') });
+    }
+    completionEvents.reverse();
+  } catch (_) {
+    activityTrackingStartedAt = 0;
+    completionEvents.length = 0;
+  }
   record.cells = cells;
   record.completionTiming = completionTiming;
+  record.completionEvents = completionEvents;
+  record.completionActivityTrackingStartedAt = activityTrackingStartedAt;
   return record;
 }
 

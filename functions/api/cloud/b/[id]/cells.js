@@ -1,12 +1,13 @@
 import { jsonResponse, resolveRecordId } from '../../../../_utils/auth.js';
-import { characterKey, getCharacterStorageState, taskKey } from '../../../../_utils/character-storage.js';
+import { characterKey, getCharacterStorageState, getCharacterActivityTrackingStartedAt, taskKey } from '../../../../_utils/character-storage.js';
 
 const MAIN_ID = 'pantheon-main';
 const CELL_STATES = new Set(['open','done','excluded','marked','reset']);
 const obj = value => value && typeof value === 'object' && !Array.isArray(value) ? value : {};
 
 // Character progress writes no longer read or rewrite pantheon-main. Each task cell is
-// one independently addressed D1 row; unrelated players/characters cannot invalidate it.
+// one independently addressed D1 row. Only the registered Discord owner may write;
+// administrator role or Admin View headers never override character ownership.
 export async function onRequestPost(context) {
   const { params, request, env, data } = context;
   const requestedId = String(params.id || '');
@@ -37,6 +38,8 @@ export async function onRequestPost(context) {
     cleanEdits.push({ taskName, taskKey:key, state, note });
   }
 
+  let activityTrackingStartedAt = 0;
+  try { activityTrackingStartedAt = await getCharacterActivityTrackingStartedAt(env); } catch (_) { /* Core checkbox writes must not depend on the optional insights table. */ }
   let storageState;
   try { storageState = await getCharacterStorageState(env); }
   catch (_) { return jsonResponse({ code:'CHARACTER_STORAGE_SCHEMA_MISSING', retryable:true, message:'Player storage is being prepared by the administrator. Your edit is retained and will retry after setup completes.' },503); }
@@ -46,7 +49,6 @@ export async function onRequestPost(context) {
 
   const session = data?.session;
   if (!session?.discordId) return jsonResponse({ code:'AUTH_REQUIRED', retryable:false, message:'Your Discord session has expired. Sign in again; your edits remain on this device.' },401);
-  const adminOverride = session.role === 'admin' && request.headers.get('X-Pantheon-Admin-Mode') === '1';
 
   let owner;
   try {
@@ -60,10 +62,17 @@ export async function onRequestPost(context) {
   if (!owner || Number(owner.active) !== 1) {
     return jsonResponse({ code:'CHARACTER_NOT_REGISTERED', retryable:false, message:`${character} is not currently registered to an active Member Roster owner. Ask an administrator to verify the roster.` },403);
   }
-  if (!adminOverride && (!owner.owner_discord_id || String(owner.owner_discord_id) !== String(session.discordId))) {
-    return jsonResponse({ code:'CHARACTER_OWNER_MISMATCH', retryable:false, message:`You can view ${character}'s progress, but only its registered Discord owner or an administrator in Admin Mode can change it.` },403);
+  const normalizeOwnerName = value => String(value || '').normalize('NFKC').trim().toLocaleLowerCase().replace(/[\s._-]+/g, '');
+  const ownsByDiscordId = !!owner.owner_discord_id && String(owner.owner_discord_id) === String(session.discordId);
+  // The bootstrap administrator is also an ordinary roster participant. Allow its
+  // configured personal owner fallback only when that roster has no conflicting link.
+  const ownsBootstrapPersonalRoster = session.isBootstrapAdmin === true
+    && normalizeOwnerName(owner.owner_name) === normalizeOwnerName(session.personalOwnerName)
+    && (!owner.owner_discord_id || String(owner.owner_discord_id) === String(session.discordId));
+  if (!ownsByDiscordId && !ownsBootstrapPersonalRoster) {
+    return jsonResponse({ code:'CHARACTER_OWNER_MISMATCH', retryable:false, message:`You can view ${character}'s progress, but only its registered Discord owner can change it. Administrator status does not grant checkbox-editing access.` },403);
   }
-  if (!adminOverride && Number(owner.tracker_enabled) !== 1) {
+  if (Number(owner.tracker_enabled) !== 1) {
     return jsonResponse({ code:'TRACKER_NOT_ENABLED', retryable:false, message:`${character} is registered but is not enabled for Tracker participation. Ask an administrator to enable its Tracker registration.` },403);
   }
 
@@ -82,6 +91,37 @@ export async function onRequestPost(context) {
   if (invalid) return jsonResponse({ code:'TASK_NOT_CONFIGURED', retryable:false, message:`Task "${invalid.taskName}" is no longer in the current Tracker categories. Refresh the Tracker before editing it.` },400);
 
   const now = Date.now();
+  const clearedAt = Number(storageState?.analytics_history_cleared_at) || 0;
+  const activityCandidates = [];
+  const activityInput = Array.isArray(body?.activity) ? body.activity.slice(-240) : [];
+  const oneWeek = 7 * 24 * 60 * 60 * 1000;
+  const cutoff = now - 42 * 24 * 60 * 60 * 1000;
+  if (activityInput.length && !activityTrackingStartedAt) {
+    return jsonResponse({ code:'ACTIVITY_LOG_UNAVAILABLE', retryable:true, message:'The task save is waiting for the activity history table to become available. Your edits and check-in timestamps remain queued on this device.' },503);
+  }
+  const isGuildWeekStart = value => {
+    const date = new Date(value);
+    return Number.isSafeInteger(value) && Number.isFinite(date.getTime()) && date.getUTCDay() === 6 && date.getUTCHours() === 1 && date.getUTCMinutes() === 0 && date.getUTCSeconds() === 0 && date.getUTCMilliseconds() === 0;
+  };
+  // Completion-event collection is separate from the legacy group-run analytics opt-in.
+  // Only the registered Discord owner can contribute events for their own character.
+  if (activityTrackingStartedAt && Number(owner.tracker_enabled) === 1 && (ownsByDiscordId || ownsBootstrapPersonalRoster) && now >= clearedAt) {
+    for (const raw of activityInput) {
+      const item = obj(raw);
+      const key = taskKey(item.taskName);
+      const configuredTask = cleanEdits.find(value => value.taskKey === key) || (configuredKeys.has(key) ? { taskName:String(item.taskName || '').trim().slice(0,140), taskKey:key } : null);
+      const taskName = String(configuredTask?.taskName || '').trim();
+      const weekKey = String(item.weekKey || '');
+      const weekAt = Number(weekKey);
+      const at = Number(item.at);
+      if (!configuredTask || !taskName || /\bbounty\b/i.test(taskName) || !Number.isSafeInteger(at) || at < cutoff || at > now + 5 * 60 * 1000 || at < clearedAt || !Number.isSafeInteger(weekAt) || !isGuildWeekStart(weekAt) || at < weekAt || at >= weekAt + oneWeek) continue;
+      activityCandidates.push({ taskKey:key, taskName, weekKey, at });
+    }
+  }
+  // Pending completion events are independent of the cell's latest state. This is
+  // intentional: a player may check a task offline, then uncheck it or cross the
+  // weekly reset before the save reaches D1. The timestamped event remains valid.
+  const newActivityEvents = activityCandidates;
   const statements = [env.PANTHEON_DB.prepare(`
     UPDATE tracker_storage_meta
     SET revision = revision + 1,
@@ -114,10 +154,25 @@ export async function onRequestPost(context) {
     ON CONFLICT(change_type, character_key, task_key, week_key) DO UPDATE SET revision = excluded.revision
   `).bind(charKey, cellKeysJson));
 
+  // Store each real checkbox transition in the independent activity log. The composite
+  // key makes replay after a dropped HTTP response idempotent.
+  if (newActivityEvents.length) {
+    statements.push(env.PANTHEON_DB.prepare(`
+      INSERT OR IGNORE INTO character_activity_events (character_key, week_key, task_key, task_name, at, owner_key)
+      SELECT ?,
+             CAST(json_extract(event.value, '$.weekKey') AS TEXT),
+             CAST(json_extract(event.value, '$.taskKey') AS TEXT),
+             CAST(json_extract(event.value, '$.taskName') AS TEXT),
+             CAST(json_extract(event.value, '$.at') AS INTEGER),
+             ?
+      FROM json_each(?) AS event
+    `).bind(charKey, String(owner.member_id || owner.owner_name || '').slice(0,120), JSON.stringify(newActivityEvents)));
+  }
+
   // Preserve the existing per-character timing evidence, but store it separately as well.
   const timingInput = Array.isArray(body?.timing) ? body.timing.slice(0,40) : [];
+  const allowedTiming = [];
   if (timingInput.length && owner.member_id && Number(storageState?.analytics_tracking_enabled) === 1) {
-    const allowedTiming = [];
     const nowCutoff = now - 42 * 24 * 60 * 60 * 1000;
     const clearedAt = Number(storageState?.analytics_history_cleared_at) || 0;
     for (const raw of timingInput) {
@@ -141,20 +196,23 @@ export async function onRequestPost(context) {
           owner_key = excluded.owner_key
       `).bind(charKey, item.weekKey, item.edit.taskKey, item.edit.taskName, item.state, now + cleanEdits.length + i, String(owner.member_id || owner.owner_name || '').slice(0,120)));
     }
-    if (allowedTiming.length) {
-      const timingLogJson = JSON.stringify(allowedTiming.map(item => ({ taskKey:item.edit.taskKey, weekKey:item.weekKey })));
-      statements.push(env.PANTHEON_DB.prepare(`
-        INSERT INTO tracker_storage_changes (change_type, character_key, task_key, week_key, revision)
-        SELECT 'timing', ?,
-               CAST(json_extract(changed.value, '$.taskKey') AS TEXT),
-               CAST(json_extract(changed.value, '$.weekKey') AS TEXT),
-               meta.revision
-        FROM json_each(?) AS changed
-        CROSS JOIN tracker_storage_meta AS meta
-        WHERE meta.id = 1
-        ON CONFLICT(change_type, character_key, task_key, week_key) DO UPDATE SET revision = excluded.revision
-      `).bind(charKey, timingLogJson));
-    }
+  }
+  const timingChangeKeys = new Map();
+  allowedTiming.forEach(item => timingChangeKeys.set(`${item.edit.taskKey}::${item.weekKey}`, { taskKey:item.edit.taskKey, weekKey:item.weekKey }));
+  newActivityEvents.forEach(item => timingChangeKeys.set(`${item.taskKey}::${item.weekKey}`, { taskKey:item.taskKey, weekKey:item.weekKey }));
+  if (timingChangeKeys.size) {
+    const timingLogJson = JSON.stringify([...timingChangeKeys.values()]);
+    statements.push(env.PANTHEON_DB.prepare(`
+      INSERT INTO tracker_storage_changes (change_type, character_key, task_key, week_key, revision)
+      SELECT 'timing', ?,
+             CAST(json_extract(changed.value, '$.taskKey') AS TEXT),
+             CAST(json_extract(changed.value, '$.weekKey') AS TEXT),
+             meta.revision
+      FROM json_each(?) AS changed
+      CROSS JOIN tracker_storage_meta AS meta
+      WHERE meta.id = 1
+      ON CONFLICT(change_type, character_key, task_key, week_key) DO UPDATE SET revision = excluded.revision
+    `).bind(charKey, timingLogJson));
   }
   // A singleton feed marker lets the server detect writes from older deployments
   // that incremented the storage revision but did not emit incremental change entries.
@@ -165,6 +223,7 @@ export async function onRequestPost(context) {
   `));
   // Keep each character's own timing history bounded without scanning the guild table.
   statements.push(env.PANTHEON_DB.prepare('DELETE FROM character_completion_timing WHERE character_key = ? AND at < ?').bind(charKey, now - 90 * 24 * 60 * 60 * 1000));
+  if (newActivityEvents.length) statements.push(env.PANTHEON_DB.prepare('DELETE FROM character_activity_events WHERE at < ?').bind(now - 42 * 24 * 60 * 60 * 1000));
   try {
     // D1 batches execute as a transaction. The affected rows are limited to this character.
     await env.PANTHEON_DB.batch(statements);
@@ -182,7 +241,8 @@ export async function onRequestPost(context) {
       return jsonResponse({ code:'SAVE_ACK_INCOMPLETE', retryable:true, message:'The save completed but the server could not confirm every affected task. Your edits remain queued for verification.' },503);
     }
     const revision = await getCharacterStorageState(env);
-    return jsonResponse({ metadata:{ id:requestedId, updatedAt:Number(revision?.updated_at) || now, revision:Number(revision?.revision) || 0, character:owner.character_name }, character:owner.character_name, edits:savedEdits });
+    const confirmedActivity = newActivityEvents.map(item => ({ characterName:String(owner.character_name || character), weekKey:item.weekKey, taskName:item.taskName, at:item.at, ownerKey:String(owner.member_id || owner.owner_name || '').slice(0,120) }));
+    return jsonResponse({ metadata:{ id:requestedId, updatedAt:Number(revision?.updated_at) || now, revision:Number(revision?.revision) || 0, character:owner.character_name }, character:owner.character_name, edits:savedEdits, activityEvents:confirmedActivity });
   } catch (error) {
     const message = String(error?.message || error).slice(0,300);
     const retryable = /busy|locked|timeout|temporar|network|overload|unavailable/i.test(message);

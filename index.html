@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Pantheon Tools v1.6.9-r56</title>
+    <title>Pantheon Tools v1.6.9-r58</title>
     <style>
         body {
             font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
@@ -3952,7 +3952,7 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
         <div class="control-actions">
             <div class="topbar-player">
                 <button id="mode-toggle-btn" class="btn btn-view-toggle personal-active" type="button" onclick="togglePersonalView()">👤 Personal View</button>
-                <button id="admin-view-toggle-btn" class="admin-mode-switch" type="button" onclick="toggleAdminView()" role="switch" aria-label="Admin View" aria-checked="false" aria-pressed="false" title="Enable administrator tools and guild-wide editing" hidden><span class="admin-mode-switch-text">Admin</span><span class="admin-mode-switch-track" aria-hidden="true"><span class="admin-mode-switch-thumb"></span></span></button>
+                <button id="admin-view-toggle-btn" class="admin-mode-switch" type="button" onclick="toggleAdminView()" role="switch" aria-label="Admin View" aria-checked="false" aria-pressed="false" title="Enable administrator tools; character progress remains owner-controlled" hidden><span class="admin-mode-switch-text">Admin</span><span class="admin-mode-switch-track" aria-hidden="true"><span class="admin-mode-switch-thumb"></span></span></button>
                 <select id="roster-filter" class="btn roster-filter-top" onchange="applyRosterFilter()">
                     <option value="all">👁️ All Rosters</option>
                 </select>
@@ -4966,12 +4966,28 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
                     const charName = String(item.charName || '').trim(), taskName = String(item.taskName || '').trim();
                     if (!charName || !taskName) return;
                     const state = ['open','done','excluded','marked','reset'].includes(item.state) ? item.state : 'open';
-                    cleaned[JSON.stringify([charName, taskName])] = { charName, taskName, state, note: String(item.note || '').slice(0,40), updatedAt: Number(item.updatedAt) || 0, deviceId: String(item.deviceId || ''), retryCount: Math.max(0, Math.min(8, Number(item.retryCount) || 0)), lastAttemptAt: Number(item.lastAttemptAt) || 0, lastError: String(item.lastError || '').slice(0,260), lastCode: String(item.lastCode || '').slice(0,60), lastStatus: Number(item.lastStatus) || 0, retryable: item.lastCode ? item.retryable !== false : true };
+                    cleaned[JSON.stringify([charName, taskName])] = { charName, taskName, state, note: String(item.note || '').slice(0,40), updatedAt: Number(item.updatedAt) || 0, completedAt: Number(item.completedAt) || 0, completionWeekKey: String(item.completionWeekKey || ''), activityEvents: (Array.isArray(item.activityEvents) ? item.activityEvents : []).map(event => ({ weekKey:String(event?.weekKey || ''), at:Number(event?.at) || 0 })).filter(event => event.weekKey && Number.isSafeInteger(event.at)).slice(-6), deviceId: String(item.deviceId || ''), retryCount: Math.max(0, Math.min(8, Number(item.retryCount) || 0)), lastAttemptAt: Number(item.lastAttemptAt) || 0, lastError: String(item.lastError || '').slice(0,260), lastCode: String(item.lastCode || '').slice(0,60), lastStatus: Number(item.lastStatus) || 0, retryable: item.lastCode ? item.retryable !== false : true };
                 });
                 return cleaned;
             } catch (_) { return {}; }
         }
         let pendingCellWrites = loadPendingCellWrites();
+        // Pending writes left by older Admin View builds may contain another member's
+        // character edits. Once the authenticated roster is known, remove those obsolete
+        // requests before any retry can reach the owner-only character endpoint.
+        function discardPendingWritesOutsideAuthenticatedRoster() {
+            const own = getAuthenticatedMemberDirectoryEntry();
+            if (!own) return 0; // Fail closed without destroying an unresolved owner's local queue.
+            const ownedNames = memberRegisteredCharacterNames(own);
+            let discarded = 0;
+            Object.entries(pendingCellWrites || {}).forEach(([key, item]) => {
+                if (ownedNames.has(identityMatchKey(item?.charName))) return;
+                delete pendingCellWrites[key];
+                discarded++;
+            });
+            if (discarded) persistPendingCellWrites();
+            return discarded;
+        }
         // Player-scoped saves stay paused until D1 confirms the one-time migration is complete.
         // This prevents members' queued edits from repeatedly hitting an uninitialized table.
         let characterStorageReady = false;
@@ -5000,7 +5016,17 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
             const cell = cloudData?.cells?.[charName]?.[taskName];
             if (!cell) return;
             const key = JSON.stringify([String(charName), String(taskName)]);
-            pendingCellWrites[key] = { charName: String(charName), taskName: String(taskName), state: String(cell.state || 'open'), note: String(cell.note || '').slice(0,40), updatedAt: Number(cell.updatedAt) || 0, deviceId: String(cell.deviceId || deviceId || ''), retryCount: 0, lastAttemptAt: 0 };
+            const previous = pendingCellWrites[key] || {};
+            const activityByWeek = new Map((Array.isArray(previous.activityEvents) ? previous.activityEvents : []).map(event => [String(event?.weekKey || ''), { weekKey:String(event?.weekKey || ''), at:Number(event?.at) || 0 }]));
+            // Preserve a completed checkbox transition independently from the cell's
+            // latest state. Unchecking/resetting before sync must not erase that event.
+            if (Number(cell.completedAt) > 0 && String(cell.completionWeekKey || '')) {
+                const weekKey = String(cell.completionWeekKey);
+                activityByWeek.set(weekKey, { weekKey, at:Number(cell.completedAt) });
+            }
+            const cutoff = Date.now() - 42 * 24 * 60 * 60 * 1000;
+            const activityEvents = [...activityByWeek.values()].filter(event => event.at >= cutoff && Number.isSafeInteger(event.at)).sort((a,b)=>a.at-b.at).slice(-6);
+            pendingCellWrites[key] = { charName: String(charName), taskName: String(taskName), state: String(cell.state || 'open'), note: String(cell.note || '').slice(0,40), updatedAt: Number(cell.updatedAt) || 0, completedAt: Number(cell.completedAt) || 0, completionWeekKey: String(cell.completionWeekKey || ''), activityEvents, deviceId: String(cell.deviceId || deviceId || ''), retryCount: 0, lastAttemptAt: 0 };
             persistPendingCellWrites();
         }
         function acknowledgePendingCellWrites(latest, pendingSnapshot) {
@@ -5187,13 +5213,20 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
                 const timing = cloudData?.settings?.analyticsTrackingEnabled === true
                     ? snapshotEntries.filter(([,item]) => ['done','open'].includes(item.state)).map(([,item]) => ({ taskName:item.taskName, weekKey, state:item.state }))
                     : [];
+                const eligibleActivityTasks = new Set(getCompletionTaskNames().map(task => String(task).toLocaleLowerCase()));
+                const activity = snapshotEntries.flatMap(([,item]) => (Array.isArray(item.activityEvents) ? item.activityEvents : []).map(event => ({ taskName:item.taskName, weekKey:String(event.weekKey || ''), at:Number(event.at) || 0 })))
+                    .filter(item => item.at > 0 && item.weekKey && eligibleActivityTasks.has(String(item.taskName || '').toLocaleLowerCase()))
+                    .slice(-240);
                 const response = await fetchWithTimeout(`${JSONBIN_ROOT}/b/${encodeURIComponent(config.binId)}/cells`, {
                     method:'POST', headers:{'Content-Type':'application/json',...authHeaders(config)},
-                    body:JSON.stringify({ character:name, edits, timing }),
+                    body:JSON.stringify({ character:name, edits, timing, activity }),
                     keepalive: options.keepalive === true
                 }, 10000);
                 const payload = await response.json().catch(() => ({}));
                 if (!response.ok) { const error = new Error(payload.message || payload.error || `Character save failed (${response.status})`); error.status=response.status; error.code=String(payload.code || ''); error.retryable=typeof payload.retryable === 'boolean' ? payload.retryable : ([409,425,429].includes(response.status) || response.status >= 500); throw error; }
+                if (Array.isArray(payload.activityEvents) && payload.activityEvents.length) {
+                    cloudData.completionEvents = mergeCompletionEvents(cloudData.completionEvents, payload.activityEvents, cloudData.settings?.analyticsHistoryClearedAt || 0);
+                }
                 const confirmedCells = {};
                 (Array.isArray(payload.edits) ? payload.edits : []).forEach(item => {
                     if (!item?.taskName) return;
@@ -5292,6 +5325,8 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
                     state: patch.state,
                     note: String(patch.note || '').slice(0,40),
                     updatedAt: Math.max(Date.now(), (Number(current.updatedAt)||0)+1, (Number(remoteCell.updatedAt)||0)+1, (Number(patch.updatedAt)||0)+1),
+                    completedAt: patch.state === 'done' ? (Number(patch.completedAt) || 0) : 0,
+                    completionWeekKey: patch.state === 'done' ? String(patch.completionWeekKey || '') : '',
                     deviceId: String(patch.deviceId || deviceId || '')
                 };
             });
@@ -5696,6 +5731,31 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
             return normalizeCompletionTiming(merged, clearedAt);
         }
 
+        function normalizeCompletionEvents(value, clearedAt = 0) {
+            const cutoff = Date.now() - 42 * 24 * 60 * 60 * 1000;
+            const minimum = Number(clearedAt) || 0;
+            const weekMs = 7 * 24 * 60 * 60 * 1000;
+            const seen = new Map();
+            (Array.isArray(value) ? value : []).slice(-6000).forEach(raw => {
+                const item = safeObject(raw);
+                const characterName = String(item.characterName || item.character || '').trim().slice(0,120);
+                const taskName = String(item.taskName || item.task || '').trim().slice(0,140);
+                const weekKey = String(item.weekKey || '');
+                const weekStart = Number(weekKey);
+                const at = Number(item.at) || 0;
+                const reset = new Date(weekStart);
+                const validReset = Number.isSafeInteger(weekStart) && Number.isFinite(reset.getTime()) && reset.getUTCDay() === 6 && reset.getUTCHours() === 1 && reset.getUTCMinutes() === 0 && reset.getUTCSeconds() === 0 && reset.getUTCMilliseconds() === 0;
+                if (!characterName || !taskName || !validReset || !Number.isSafeInteger(at) || at < cutoff || at < minimum || at >= weekStart + weekMs || at > Date.now() + 5 * 60 * 1000) return;
+                const event = { characterName, weekKey, taskName, at, ownerKey:String(item.ownerKey || '').trim().slice(0,120) };
+                const key = `${characterName.toLocaleLowerCase()}|${weekKey}|${taskName.toLocaleLowerCase()}|${at}`;
+                if (!seen.has(key)) seen.set(key, event);
+            });
+            return [...seen.values()].sort((a,b)=>a.at-b.at).slice(-6000);
+        }
+        function mergeCompletionEvents(localValue, remoteValue, clearedAt = 0) {
+            return normalizeCompletionEvents([...(Array.isArray(localValue) ? localValue : []), ...(Array.isArray(remoteValue) ? remoteValue : [])], clearedAt);
+        }
+
         function normalizeActivityReferenceProfiles(value) {
             return (Array.isArray(value) ? value : []).slice(0, 200).map((item, index) => {
                 const profile = safeObject(item);
@@ -5724,6 +5784,8 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
                 history: {},
                 weeklyArchive: {},
                 completionTiming: {},
+                completionEvents: [],
+                completionActivityTrackingStartedAt: 0,
                 scholarship: { cheean: { logs: {} }, bio: { logs: {} }, idontheal: { logs: {} } },
                 settings: { guildHubBackground: 'pantheon', guildHubBackgroundUpdatedAt: 0, guildHubBackgroundUpdatedBy: '', uiTextOverrides: {}, uiTextOverridesUpdatedAt: 0, uiTextOverridesUpdatedBy: '', analyticsTrackingEnabled: false, analyticsTrackingUpdatedAt: 0, analyticsTrackingUpdatedBy: '', analyticsHistoryClearedAt: 0, analyticsHistoryClearedBy: '', rateUpEvents: createDefaultRateUpEvents(), rateUpEventsUpdatedAt: 0, rateUpEventsUpdatedBy: '', lootWeights: { ...DEFAULT_LOOT_WEIGHTS }, lootWeightUpdatedAt: {}, rosters: [], rosterUpdatedAt: 0, rosterUpdatedBy: '', memberDirectory: [], memberDirectoryUpdatedAt: 0, memberDirectoryUpdatedBy: '', memberRosterMasterVersion: 0, memberResetMarkers: {}, categories: [], categoriesUpdatedAt: 0, categoriesUpdatedBy: '', characterJobs: {}, classJobCatalog: { classes: [], jobs: [], updatedAt: 0, updatedBy: '' }, jobProfiles: JSON.parse(JSON.stringify(DEFAULT_JOB_PROFILES)), jobProfilesUpdatedAt: 0, jobProfilesUpdatedBy: '', activityReferenceProfiles: [], activityReferenceProfilesUpdatedAt: 0, activityReferenceProfilesUpdatedBy: '', extraDungeonTasks: [], extraDungeonTasksUpdatedAt: 0, extraDungeonTasksUpdatedBy: '', defaultExcludedTasks: [], defaultExcludedTasksUpdatedAt: 0, defaultExcludedTasksUpdatedBy: '', teamBuilder: createEmptyTeamBuilder(), versionControl: { lastCheckpointAt: 0, lastCheckpointBy: '', lastCheckpointLabel: '', lastCheckpointKind: '', lastVersionedWriteAt: 0, lastGlobalSignature: '', globalBaselineSignature: '', revisionBinId: '', revisionBinUpdatedAt: 0, revisionBinUpdatedBy: '', versioningEnabled: true, history: [] } },
                 lastDailyReset: getTargetResetTimeUTC(false),
@@ -5923,8 +5985,8 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
                 toggle.setAttribute('aria-pressed', String(active));
                 toggle.setAttribute('aria-checked', String(active));
                 toggle.title = active
-                    ? `Admin View is on. Switch off to restore regular member permissions. Your current page and tracker view will stay selected.`
-                    : 'Admin View is off. Switch on to enable administrator tools and guild-wide editing.';
+                    ? `Admin View is on. Administrator tools are available, but Tracker progress remains editable only by each character's registered owner. Your current page and tracker view will stay selected.`
+                    : 'Admin View is off. Switch on to access administrator tools. Tracker checkboxes remain owner-controlled in either mode.';
             }
             const menuToggle = document.getElementById('menu-toggle');
             const drawer = document.getElementById('tool-drawer');
@@ -6131,39 +6193,27 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
             return normalizeMemberDirectory(cloudData.settings?.memberDirectory).find(member => memberRegisteredCharacterNames(member).has(nameKey)) || null;
         }
         function canEditCharacterProgress(charName) {
+            // Admin is an administrative role, not a second owner of member progress.
+            // View As remains fully read-only; outside that preview, only the signed-in
+            // account's uniquely linked Member Roster entry can edit its own characters.
             if (isAdminViewAsActive()) return false;
-            if (isAdminModeActive()) return true;
             const own = getAuthenticatedMemberDirectoryEntry();
             return !!own && memberRegisteredCharacterNames(own).has(identityMatchKey(charName));
         }
-        function getMemberTrackedCharacterNames(member = getCurrentMemberDirectoryEntry()) {
+        function getMemberTrackedCharacterNames(member = getAuthenticatedMemberDirectoryEntry()) {
             if (!member) return [];
-            const roster = normalizeRosters(cloudData.settings?.rosters).find(item =>
-                (member.trackerRosterId && item.id === member.trackerRosterId) ||
-                (!member.trackerRosterId && identityMatchKey(item.name) === identityMatchKey(member.name))
-            );
+            // Reset scope follows the canonical Member Directory owner record, not a
+            // display roster or current View As context. Only explicitly registered
+            // characters belonging to this authenticated account can be reset.
             const names = [
-                ...(Array.isArray(roster?.characters) ? roster.characters : []),
                 ...(Array.isArray(member.characters) ? member.characters.map(value => typeof value === 'object' ? (value?.name || value?.ign || '') : value) : []),
                 ...(Array.isArray(member.characterProfiles) ? member.characterProfiles.map(profile => profile?.name || profile?.ign || '') : [])
             ].map(value => String(value || '').trim()).filter(Boolean);
             return [...new Set(names)];
         }
-        function setAllMemberResetMarkers(daily, weekly) {
-            const markers = { ...safeObject(cloudData.settings.memberResetMarkers) };
-            normalizeMemberDirectory(cloudData.settings.memberDirectory).forEach(member => {
-                const key = String(member.trackerRosterId || member.id || '').trim();
-                if (!key) return;
-                const old = safeObject(markers[key]);
-                markers[key] = {
-                    daily: Math.max(Number(old.daily) || 0, Number(daily) || 0),
-                    weekly: Math.max(Number(old.weekly) || 0, Number(weekly) || 0)
-                };
-            });
-            cloudData.settings.memberResetMarkers = markers;
-        }
         function enforceMemberSafeSyncWrite(candidate, remote) {
-            if (isAdminModeActive()) return candidate;
+            // Shared settings may be administrator-managed, but character progress and
+            // weekly archives are always owner-scoped. Admin View must not bypass this.
             const own = getAuthenticatedMemberDirectoryEntry(candidate);
             const ownedNames = memberRegisteredCharacterNames(own);
             const safeCells = { ...safeObject(candidate.cells) };
@@ -6201,14 +6251,14 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
                 }
             }
             candidate.weeklyArchive = safeArchive;
-            // Members never advance global reset markers; their automatic resets are tracked
-            // per roster so opening Universal View cannot affect another member's progress.
+            // No account advances the guild-wide reset markers through a personal sync. Every
+            // participant's automatic resets are tracked per roster, including admins.
             candidate.lastDailyReset = Number(remote?.lastDailyReset) || candidate.lastDailyReset;
             candidate.lastWeeklyReset = Number(remote?.lastWeeklyReset) || candidate.lastWeeklyReset;
             const remoteMarkers = safeObject(remote?.settings?.memberResetMarkers);
             const localMarkers = safeObject(candidate.settings?.memberResetMarkers);
             const markers = { ...remoteMarkers };
-            const rosterId = String(own?.trackerRosterId || '').trim();
+            const rosterId = String(own?.trackerRosterId || own?.id || '').trim();
             if (rosterId && localMarkers[rosterId]) markers[rosterId] = localMarkers[rosterId];
             candidate.settings.memberResetMarkers = markers;
             return candidate;
@@ -6557,7 +6607,7 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
         function normalizeCellRecord(value) {
             if (!value || typeof value !== 'object') return null;
             const state = ['open', 'done', 'excluded', 'marked', 'reset'].includes(value.state) ? value.state : 'open';
-            return { state, note: String(value.note || '').slice(0, 40), updatedAt: Number(value.updatedAt) || 0, deviceId: String(value.deviceId || '') };
+            return { state, note: String(value.note || '').slice(0, 40), updatedAt: Number(value.updatedAt) || 0, completedAt: Number(value.completedAt) || 0, completionWeekKey: String(value.completionWeekKey || ''), deviceId: String(value.deviceId || '') };
         }
 
         // Compact, reversible transport encoding for shared cloud transport.
@@ -6682,6 +6732,8 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
             norm.settings.analyticsHistoryClearedAt = Number(sets.analyticsHistoryClearedAt) || 0;
             norm.settings.analyticsHistoryClearedBy = String(sets.analyticsHistoryClearedBy || '');
             norm.completionTiming = normalizeCompletionTiming(source.completionTiming, norm.settings.analyticsHistoryClearedAt);
+            norm.completionEvents = normalizeCompletionEvents(source.completionEvents, norm.settings.analyticsHistoryClearedAt);
+            norm.completionActivityTrackingStartedAt = Number(source.completionActivityTrackingStartedAt) || 0;
             norm.settings.lootWeights = { ...DEFAULT_LOOT_WEIGHTS, ...safeObject(sets.lootWeights) };
             norm.settings.lootWeightUpdatedAt = safeObject(sets.lootWeightUpdatedAt);
             norm.settings.rosters = Array.isArray(sets.rosters) ? normalizeRosters(sets.rosters) : [];
@@ -6938,6 +6990,9 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
             });
 
             merged.completionTiming = mergeCompletionTiming(local.completionTiming, remote.completionTiming, merged.settings.analyticsHistoryClearedAt);
+            merged.completionEvents = mergeCompletionEvents(local.completionEvents, remote.completionEvents, merged.settings.analyticsHistoryClearedAt);
+            const activityStarts = [Number(local.completionActivityTrackingStartedAt)||0, Number(remote.completionActivityTrackingStartedAt)||0].filter(value=>value>0);
+            merged.completionActivityTrackingStartedAt = activityStarts.length ? Math.min(...activityStarts) : 0;
             merged.weeklyArchive = { ...remote.weeklyArchive, ...local.weeklyArchive };
             Object.keys(merged.weeklyArchive).forEach(k => {
                 if (local.weeklyArchive[k] && remote.weeklyArchive[k]) {
@@ -7038,6 +7093,17 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
             while (e.length > keepWeeks) delete data.weeklyArchive[e.shift()[0]];
         }
 
+        function getGuildWeekStartForTimestamp(timestamp) {
+            // Calculate the Saturday 09:00 Manila (01:00 UTC) week containing
+            // this exact event timestamp, including the instant of the reset.
+            const at = Number(timestamp);
+            if (!Number.isFinite(at)) return 0;
+            const reset = new Date(at); reset.setUTCHours(1, 0, 0, 0);
+            if (at < reset.getTime()) reset.setUTCDate(reset.getUTCDate() - 1);
+            reset.setUTCDate(reset.getUTCDate() - ((reset.getUTCDay() + 1) % 7));
+            return reset.getTime();
+        }
+
         function getTargetResetTimeUTC(isWeekly) {
             // One guild clock: Saturday 09:00 Manila == Saturday 01:00 UTC.
             // Use the server-calibrated epoch, never the workstation's local timezone.
@@ -7102,6 +7168,8 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
             const res = await fetchWithTimeout(`${JSONBIN_ROOT}/b/${encodeURIComponent(config.binId)}/changes?${params.toString()}`, { method:'GET', headers:authHeaders(config), cache:'no-store' }, 12000);
             const payload = await res.json().catch(() => ({}));
             if (!res.ok) throw new Error(payload.message || `Incremental progress read failed (${res.status})`);
+            const trackingStartedAt = Number(payload.metadata?.activityTrackingStartedAt) || 0;
+            if (trackingStartedAt) cloudData.completionActivityTrackingStartedAt = trackingStartedAt;
             return payload;
         }
 
@@ -7131,8 +7199,10 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
                 }
             }
             cloudData.completionTiming = normalizeCompletionTiming(cloudData.completionTiming, cloudData.settings?.analyticsHistoryClearedAt || 0);
+            const activityRows = Array.isArray(payload?.activityEvents) ? payload.activityEvents : [];
+            cloudData.completionEvents = mergeCompletionEvents(cloudData.completionEvents, activityRows, cloudData.settings?.analyticsHistoryClearedAt || 0);
             if (Object.keys(pendingCellWrites).length) cloudData = applyPendingCellWrites(cloudData, cloudData, clonePendingCellWrites(pendingCellWrites));
-            return cellRows.length + timingRows.length;
+            return cellRows.length + timingRows.length + activityRows.length;
         }
 
         // Poll a tiny D1 row revision first. Character-only changes use the incremental
@@ -7143,6 +7213,8 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
             if (!res.ok) throw new Error(payload.message || `Revision check failed (${res.status})`);
             const serverTime = Number(payload.metadata?.serverTime) || 0;
             if (serverTime > 0) serverClockOffsetMs = serverTime - Date.now();
+            const trackingStartedAt = Number(payload.metadata?.activityTrackingStartedAt) || 0;
+            if (trackingStartedAt) cloudData.completionActivityTrackingStartedAt = trackingStartedAt;
             const wasCharacterStorageReady = characterStorageReady;
             characterStorageReady = payload.metadata?.characterStorageReady === true;
             if (characterStorageReady) {
@@ -7166,6 +7238,7 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
         async function loadLiveTracker() {
             const hadLocalSnapshot = hasUsableLocalTrackerSnapshot();
             cloudData = loadLocalData();
+            const discardedForeignPendingWrites = discardPendingWritesOutsideAuthenticatedRoster();
             startupRemoteCursorRestored = hadLocalSnapshot && restoreRemoteSyncCursors(getCloudConfig());
             if (Object.keys(pendingCellWrites).length) cloudData = applyPendingCellWrites(cloudData, cloudData, clonePendingCellWrites());
             const startupCachedRecordRevision = lastRemoteRecordRevision;
@@ -7236,7 +7309,7 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
                     setStatus(`🟠 ${heldLegacyResetEdits} suspected old reset edits are held locally · D1 progress could not be reloaded yet: ${String(error?.message || error).slice(0,140)}`);
                 }
             }
-            const localGlobalSnapshotIsUnchanged = startupRemoteCursorRestored && hasMatchingGlobalSyncFingerprint(cloudData);
+            const localGlobalSnapshotIsUnchanged = discardedForeignPendingWrites === 0 && startupRemoteCursorRestored && hasMatchingGlobalSyncFingerprint(cloudData);
             if (localGlobalSnapshotIsUnchanged && !heldLegacyResetEdits) {
                 await synchronizeStartupFromKnownRevision(startupCachedRecordRevision, startupCachedStorageRevision);
             } else {
@@ -7284,6 +7357,10 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
 
         function candidateByteSize(data){try{return new Blob([JSON.stringify(data)]).size;}catch(e){return JSON.stringify(data).length;}}
         function fitCandidateUnderFreeLimit(candidate){
+            // Completion activity is stored in the character D1 tables, never duplicated
+            // into the shared global record or its size budget.
+            if(candidate && Object.prototype.hasOwnProperty.call(candidate, 'completionEvents')) delete candidate.completionEvents;
+            if(candidate && Object.prototype.hasOwnProperty.call(candidate, 'completionActivityTrackingStartedAt')) delete candidate.completionActivityTrackingStartedAt;
             // Never store revision history in the core tracker record.
             if(candidate?.settings?.versionControl){candidate.settings.versionControl.history=[];}
             const devices = pantheonDeviceTable(candidate);
@@ -7548,6 +7625,8 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
             // endpoint. updatedAt/syncInfo are transport metadata, not shared user changes.
             delete copy.cells;
             delete copy.completionTiming;
+            delete copy.completionEvents;
+            delete copy.completionActivityTrackingStartedAt;
             delete copy.updatedAt;
             delete copy.syncInfo;
             return JSON.stringify(stableSyncValue(copy));
@@ -7704,6 +7783,7 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
                         const latest=normalizeData(responsePayload.record||await fetchRemoteRecord(config));
                         const preservedCells = safeObject(cloudData.cells);
                         const preservedTiming = safeObject(cloudData.completionTiming);
+                        const preservedActivityEvents = Array.isArray(cloudData.completionEvents) ? cloudData.completionEvents : [];
                         const legacyCells = safeObject(latest.cells);
                         latest.cells = {};
                         for (const charName of new Set([...Object.keys(preservedCells), ...Object.keys(legacyCells)])) {
@@ -7716,6 +7796,8 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
                             if (Object.keys(tasks).length) latest.cells[charName] = tasks;
                         }
                         latest.completionTiming = mergeCompletionTiming(preservedTiming, latest.completionTiming, latest.settings?.analyticsHistoryClearedAt || 0);
+                        latest.completionEvents = mergeCompletionEvents(preservedActivityEvents, latest.completionEvents, latest.settings?.analyticsHistoryClearedAt || 0);
+                        latest.completionActivityTrackingStartedAt = Number(latest.completionActivityTrackingStartedAt) || Number(cloudData.completionActivityTrackingStartedAt) || 0;
                         lastRemoteRevision=Number(responsePayload.metadata?.updatedAt)||lastRemoteRevision;
                         lastRemoteRecordRevision=Number(responsePayload.metadata?.recordUpdatedAt)||lastRemoteRecordRevision;
                         const latestOp=String(safeObject(latest.syncInfo).operationId||'');
@@ -8448,7 +8530,7 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
                             
                             const cb = document.createElement('input'); cb.type = 'checkbox';
                             cb.dataset.char = char.name; cb.dataset.task = taskName; cb.disabled = !canEdit;
-                            cb.title = canEdit ? 'Mark this task complete' : 'View only: only the character owner or an administrator can edit progress.';
+                            cb.title = canEdit ? 'Mark this task complete' : "View only: only this character's registered owner can edit progress.";
                             td.appendChild(cb);
                             
                             if (isBounty) {
@@ -8456,7 +8538,7 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
                                 input.placeholder = canEdit ? 'Target...' : 'View only'; input.dataset.char = char.name; input.dataset.task = taskName;
                                 input.value = getCellRecord(char.name, taskName).note || '';
                                 input.readOnly = !canEdit;
-                                if (!canEdit) input.title = 'View only: only the character owner or an administrator can edit bounty notes.';
+                                if (!canEdit) input.title = "View only: only this character's registered owner can edit bounty notes.";
                                 td.appendChild(input);
                             }
                             tr.appendChild(td);
@@ -8531,16 +8613,21 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
         }
         
         function setCellState(c, t, state, forcedTime) {
+            if (!forcedTime && !canEditCharacterProgress(c)) return false;
             ensureCellMap(cloudData, c);
             const cur = cloudData.cells[c][t] || { state:'open', note: '', updatedAt: 0 };
             const updatedAt = Math.max(forcedTime || Date.now(), (Number(cur.updatedAt) || 0) + 1);
-            cloudData.cells[c][t] = { state, note: cur.note, updatedAt, deviceId };
+            const eligibleTask = !forcedTime && state === 'done' && cur.state !== 'done' && getCompletionTaskNames().some(task => String(task).toLocaleLowerCase() === String(t).toLocaleLowerCase());
+            const completedAt = state === 'done' ? (eligibleTask ? Math.round(pantheonNow()) : (Number(cur.completedAt) || 0)) : 0;
+            const completionWeekKey = completedAt ? String(getGuildWeekStartForTimestamp(completedAt)) : '';
+            cloudData.cells[c][t] = { state, note: cur.note, updatedAt, completedAt, completionWeekKey, deviceId };
             cloudData.updatedAt = Date.now();
             // Forced timestamps are used by automatic resets; they are not player activity.
             if (!forcedTime && cur.state !== state && cloudData.settings?.analyticsTrackingEnabled === true && isGuildRunTimingTask(t)) {
                 recordGuildRunTimingTransition(c, t, state, updatedAt);
             }
             rememberPendingCellWrite(c, t);
+            return true;
         }
 
         function isGuildRunTimingTask(taskName) {
@@ -8563,11 +8650,13 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
         }
 
         function setCellNote(c, t, note, forcedTime = 0) {
+            if (!forcedTime && !canEditCharacterProgress(c)) return false;
             ensureCellMap(cloudData, c);
             const cur = cloudData.cells[c][t] || { state: 'open', updatedAt: 0 };
-            cloudData.cells[c][t] = { state: cur.state, note: String(note).slice(0,40), updatedAt: Math.max(Number(forcedTime) || Date.now(), (Number(cur.updatedAt) || 0) + 1), deviceId };
+            cloudData.cells[c][t] = { state: cur.state, note: String(note).slice(0,40), updatedAt: Math.max(Number(forcedTime) || Date.now(), (Number(cur.updatedAt) || 0) + 1), completedAt:Number(cur.completedAt) || 0, completionWeekKey:String(cur.completionWeekKey || ''), deviceId };
             cloudData.updatedAt = Date.now();
             rememberPendingCellWrite(c, t);
+            return true;
         }
 
         function handleNoteChange(e) {
@@ -8742,27 +8831,11 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
             let changed = false;
             const dt = getTargetResetTimeUTC(false), wt = getTargetResetTimeUTC(true);
             const dailyTarget = Number(dt) || 0, weeklyTarget = Number(wt) || 0;
-            if (isAdminModeActive()) {
-                const dailyMarkerBehind = (Number(cloudData.lastDailyReset) || 0) < dailyTarget;
-                const weeklyMarkerBehind = (Number(cloudData.lastWeeklyReset) || 0) < weeklyTarget;
-                // Reset by cell timestamp as well as by marker. This repairs missed or
-                // partially acknowledged automatic resets without touching work saved
-                // after the scheduled boundary.
-                const dailyCellsChanged = executeDailyReset(null, dailyTarget);
-                const weeklyCellsChanged = executeWeeklyReset(weeklyTarget, null, { captureArchive:weeklyMarkerBehind });
-                if (dailyMarkerBehind) { cloudData.lastDailyReset = dailyTarget; changed = true; }
-                if (weeklyMarkerBehind) { cloudData.lastWeeklyReset = weeklyTarget; changed = true; }
-                changed = changed || dailyCellsChanged || weeklyCellsChanged;
-                if (dailyMarkerBehind || weeklyMarkerBehind) setAllMemberResetMarkers(cloudData.lastDailyReset, cloudData.lastWeeklyReset);
-                if (changed) persistLocalData();
-                return changed;
-            }
-
-            // A member's marker is not proof that every cell write reached D1. Older
+            // A per-owner marker is not proof that every cell write reached D1. Older
             // releases could advance a shared marker before a separate character-cell
-            // save was acknowledged. Always run the timestamp-guarded repair on that
-            // member's characters, even when the marker already equals this reset.
-            const member = getCurrentMemberDirectoryEntry();
+            // save was acknowledged. Always run the timestamp-guarded repair on the
+            // authenticated account's characters, even when its marker equals this reset.
+            const member = getAuthenticatedMemberDirectoryEntry();
             const rosterId = String(member?.trackerRosterId || member?.id || '').trim();
             if (!rosterId) return false;
             const allMarkers = safeObject(cloudData.settings.memberResetMarkers);
@@ -8788,15 +8861,11 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
             }
             return changed;
         }
-        function getAllKnownCharacterNames() {
-            return [...new Set([
-                ...normalizeRosters(cloudData.settings?.rosters).flatMap(roster => roster.characters),
-                ...characters.map(c => c.name), ...Object.keys(safeObject(cloudData.cells))
-            ])];
-        }
-        function executeDailyReset(characterNames = null, resetAt = getTargetResetTimeUTC(false)) {
+        function executeDailyReset(characterNames = [], resetAt = getTargetResetTimeUTC(false)) {
             const boundary = Math.max(0, Number(resetAt) || 0);
-            const targets = Array.isArray(characterNames) ? characterNames : getAllKnownCharacterNames();
+            // Fail closed: no reset helper may infer a guild-wide target list.
+            const targets = Array.isArray(characterNames) ? characterNames : [];
+            if (!targets.length) return false;
             const dailyTasks = cloudData.settings.categories
                 .filter(category => category.group === 'Dailies')
                 .flatMap(category => (category.tasks || []).filter(task => !isBountyBoardSlot(category, task)));
@@ -8811,10 +8880,12 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
             }));
             return changed;
         }
-        function executeWeeklyReset(rk = getTargetResetTimeUTC(true), characterNames = null, options = {}) {
+        function executeWeeklyReset(rk = getTargetResetTimeUTC(true), characterNames = [], options = {}) {
             const boundary = Math.max(0, Number(rk) || 0);
             const k = String(boundary);
-            const targets = Array.isArray(characterNames) ? characterNames : getAllKnownCharacterNames();
+            // Reset only an explicit owner-scoped list; never default to every character.
+            const targets = Array.isArray(characterNames) ? characterNames : [];
+            if (!targets.length) return false;
             const captureArchive = options?.captureArchive !== false;
             if (captureArchive) {
                 // Capture a normal one-cycle archive, but never overwrite a snapshot or
@@ -9846,7 +9917,7 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
             set('overview-sync-value', failed ? 'Needs attention' : busy ? 'Syncing' : unsavedCloudChanges ? 'Pending' : 'Up to date');
             set('overview-sync-detail', syncLabel || 'Waiting for first sync');
             set('overview-permissions-value', hasAdminAccess ? 'Administrator' : 'Member');
-            set('overview-permissions-detail', hasAdminAccess ? (adminMode ? 'Admin View enabled · guild-wide editing' : 'Personal View · Admin View is off') : 'Authenticated guild account');
+            set('overview-permissions-detail', hasAdminAccess ? (adminMode ? 'Admin tools enabled · Tracker progress is owner-only' : 'Personal View · Tracker progress remains owner-only') : 'Authenticated guild account');
         }
         function getWeeklyPaceContext(now = Date.now()) {
             const weekMs = 7 * 24 * 60 * 60 * 1000;
@@ -10337,7 +10408,7 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
                 : [];
             const uniqueNames = [...new Map(enabledNames.map(name => [String(name).trim().toLocaleLowerCase(), String(name).trim()])).values()].filter(Boolean);
             const tasks = typeof getCompletionTaskNames === 'function' ? getCompletionTaskNames() : [];
-            const pace = getWeeklyPaceContext();
+            const pace = getWeeklyPaceContext(pantheonNow());
             const archives = Object.entries(safeObject(cloudData?.weeklyArchive))
                 .sort((a, b) => Number(a[0]) - Number(b[0]))
                 .filter(([, archive]) => archive && typeof archive === 'object');
@@ -10487,6 +10558,58 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
                 <div class="pt-insight-bar"><span style="width:${Math.max(0,Math.min(100,Number(pct)||0))}%"></span></div>
                 <div class="pt-insight-side-pair"><span>${esc(left)}</span><strong>${esc(right)}</strong></div></aside>`;
             const miniRowsCard = (label, rows, emptyText) => `<aside class="pt-insight-side-card"><div class="pt-insight-side-label">${esc(label)}</div>${rows.length ? `<div class="pt-insight-mini-rows">${rows.map(item => `<div class="pt-insight-mini-row"><div><strong>${esc(item.name)}</strong><div class="pt-insight-mini-track"><i style="width:${Math.max(0,Math.min(100,item.rate))}%"></i></div></div><strong>${esc(item.rate)}%</strong></div>`).join('')}</div>` : `<div class="pt-insight-side-caption pt-insight-empty-caption">${esc(emptyText)}</div>`}</aside>`;
+            const activityWeekStart = Number(getTargetResetTimeUTC(true)) || weekStart;
+            const activityWeekMs = 7 * 24 * 60 * 60 * 1000;
+            const activityTaskKeys = new Set(tasks.map(task => String(task).trim().toLocaleLowerCase()));
+            const activityCharacterNames = new Map(uniqueNames.map(name => [name.toLocaleLowerCase(), name]));
+            const buildWeekActivityRows = (targetWeekStart, allowCellEstimate = false) => {
+                const targetWeekKey = String(targetWeekStart);
+                const earliest = Number(targetWeekStart) || 0;
+                const latest = earliest + activityWeekMs;
+                const byCharacterTask = new Map();
+                const candidates = Array.isArray(cloudData?.completionEvents) ? cloudData.completionEvents : [];
+                candidates.forEach(raw => {
+                    const row = safeObject(raw);
+                    const originalName = String(row.characterName || '').trim();
+                    const characterName = activityCharacterNames.get(originalName.toLocaleLowerCase());
+                    const taskName = String(row.taskName || '').trim();
+                    const taskKey = taskName.toLocaleLowerCase();
+                    const at = Number(row.at) || 0;
+                    if (!characterName || !taskName || !activityTaskKeys.has(taskKey) || String(row.weekKey || '') !== targetWeekKey || at < earliest || at >= latest) return;
+                    const key = `${characterName.toLocaleLowerCase()}|${taskKey}`;
+                    const current = byCharacterTask.get(key);
+                    if (!current || at > current.at) byCharacterTask.set(key, { characterName, taskName, at, estimated:false });
+                });
+                // r56 and earlier did not keep an immutable history of checkbox transitions.
+                // For the currently visible week only, use the saved cell timestamp as a clearly
+                // labelled estimate when no exact r57+ event exists for that character/task.
+                if (allowCellEstimate) {
+                    for (const characterName of uniqueNames) {
+                        for (const taskName of tasks) {
+                            const taskKey = String(taskName).toLocaleLowerCase();
+                            const key = `${characterName.toLocaleLowerCase()}|${taskKey}`;
+                            if (byCharacterTask.has(key)) continue;
+                            const record = getCellRecord(characterName, taskName);
+                            const at = Number(record?.updatedAt) || 0;
+                            const editorId = String(record?.deviceId || '').trim();
+                            const memberDiscordId = String(owner?.profileConfirmedDiscordId || '').trim();
+                            // r56+ cell writes carry the editor's Discord ID. Do not mistake
+                            // an administrator's edit to another member's character for that
+                            // member's own activity. Older opaque device IDs remain estimates.
+                            if (memberDiscordId && /^\d{15,22}$/.test(editorId) && editorId !== memberDiscordId) continue;
+                            if (record?.state !== 'done' || at < earliest || at >= latest || at > Date.now()) continue;
+                            byCharacterTask.set(key, { characterName, taskName, at, estimated:true });
+                        }
+                    }
+                }
+                return [...byCharacterTask.values()].sort((a,b)=>a.at-b.at || a.characterName.localeCompare(b.characterName) || a.taskName.localeCompare(b.taskName));
+            };
+            const currentActivityRows = buildWeekActivityRows(activityWeekStart, true);
+            const previousActivityRows = buildWeekActivityRows(activityWeekStart - activityWeekMs, false);
+            const currentLate48Count = currentActivityRows.filter(row => row.at >= activityWeekStart + 120 * 60 * 60 * 1000).length;
+            const currentLate24Count = currentActivityRows.filter(row => row.at >= activityWeekStart + 144 * 60 * 60 * 1000).length;
+            const activityTrackingStartedAt = Number(cloudData?.completionActivityTrackingStartedAt) || 0;
+            const currentWeekHasFullEventCoverage = !!activityTrackingStartedAt && activityWeekStart >= activityTrackingStartedAt;
 
             // Build insights from evidence, not from the mere fact that a new reset has made every cell open.
             // Current-week pace is deliberately withheld until real activity exists; early-week slides use
@@ -10558,6 +10681,127 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
                     progressCard('Recorded since reset', String(weekDoneTotal), `${weekMarkedTotal} marked for follow-up · ${touchedCount} characters with activity`, totalEligible ? weekDoneTotal / totalEligible * 100 : 0, `${totalPending} still open`, `${metrics.length} tracked`), '✓');
             }
 
+            // New activity insights use the time a weekly checkbox was actually marked Done.
+            // They compare check-in timestamps, not playtime, and never infer intent from a lower count.
+            if (currentActivityRows.length >= 3) {
+                const weekdayOrder = ['Sat','Sun','Mon','Tue','Wed','Thu','Fri'];
+                const weekdayLabels = { Sat:'Saturday', Sun:'Sunday', Mon:'Monday', Tue:'Tuesday', Wed:'Wednesday', Thu:'Thursday', Fri:'Friday' };
+                const dayCounts = new Map(weekdayOrder.map(day=>[day,0]));
+                currentActivityRows.forEach(row => {
+                    const day = getManilaDateParts(row.at).weekday;
+                    if (dayCounts.has(day)) dayCounts.set(day, dayCounts.get(day) + 1);
+                });
+                const activeDays = weekdayOrder.filter(day => dayCounts.get(day) > 0);
+                const sortedDays = [...dayCounts.entries()].sort((a,b)=>b[1]-a[1] || weekdayOrder.indexOf(a[0])-weekdayOrder.indexOf(b[0]));
+                const peakDay = sortedDays[0];
+                const peakShare = currentActivityRows.length ? peakDay[1] / currentActivityRows.length : 0;
+                const peakCharacterCounts = new Map();
+                currentActivityRows.filter(row=>getManilaDateParts(row.at).weekday===peakDay[0]).forEach(row=>peakCharacterCounts.set(row.characterName,(peakCharacterCounts.get(row.characterName)||0)+1));
+                const peakCharacterLeaders = [...peakCharacterCounts.entries()].sort((a,b)=>b[1]-a[1] || a[0].localeCompare(b[0]));
+                const peakCharacterSummary = peakCharacterLeaders.length
+                    ? ` On ${weekdayLabels[peakDay[0]]}, ${peakCharacterLeaders.slice(0,2).map(([name,count])=>`${name} (${count})`).join(' and ')} had the most recorded check-ins.`
+                    : '';
+                const elapsedHours = Math.max(0, Math.min(168, pace.elapsedHours));
+                const first48 = currentActivityRows.filter(row => row.at < activityWeekStart + 48 * 60 * 60 * 1000).length;
+                const last48 = currentLate48Count;
+                const last24 = currentLate24Count;
+                let pacingLabel = 'Mixed pace';
+                if (elapsedHours >= 48 && first48 / currentActivityRows.length >= 0.55) pacingLabel = 'Front-loaded';
+                else if (elapsedHours >= 144 && last24 / currentActivityRows.length >= 0.5 && last24 >= 3) pacingLabel = 'Back-loaded';
+                else if (activeDays.length >= 4 && peakShare <= 0.35) pacingLabel = 'Evenly spread';
+                else if (activeDays.length >= 3 && peakShare <= 0.5) pacingLabel = 'Spread across the week';
+                const estimatedCount = currentActivityRows.filter(row=>row.estimated).length;
+                const dayRows = weekdayOrder.filter(day=>dayCounts.get(day)>0).map(day=>({name:`${day} · ${dayCounts.get(day)}`,rate:Math.round(dayCounts.get(day)/currentActivityRows.length*100)}));
+                const activityNote = estimatedCount ? ` ${estimatedCount} of these check-ins use the latest saved cell timestamp as an estimate because they were recorded before event-level tracking was introduced.` : '';
+                const paceDescription = pacingLabel === 'Back-loaded'
+                    ? `${last24} of ${currentActivityRows.length} recorded check-ins (${Math.round(last24/currentActivityRows.length*100)}%) happened in the final 24 hours before reset.`
+                    : pacingLabel === 'Front-loaded'
+                        ? `${first48} of ${currentActivityRows.length} check-ins (${Math.round(first48/currentActivityRows.length*100)}%) happened during the first 48 hours after reset.`
+                        : pacingLabel === 'Evenly spread'
+                            ? `Check-ins have appeared on ${activeDays.length} different days, with no single day taking more than ${Math.round(peakShare*100)}% of the total.`
+                            : `Recorded check-ins have appeared on ${activeDays.length} different day${activeDays.length === 1 ? '' : 's'} so far.`;
+                const activityCoverageNote = activityTrackingStartedAt && activityWeekStart < activityTrackingStartedAt
+                    ? ` Event-level history began ${formatManilaStamp(activityTrackingStartedAt)}; check-ins before that are estimated from the latest saved current-week cell timestamp where available.`
+                    : '';
+                addInsight('Activity rhythm', 'CHECKBOX TIMING · MANILA TIME', `${weekdayLabels[peakDay[0]]} is the busiest recorded day${currentWeekHasFullEventCoverage ? ' so far this week' : ' in the available activity record'}.`,
+                    `${currentActivityRows.length} unique character/task check-ins have timestamps in the current weekly cycle. ${paceDescription}${peakCharacterSummary} The current pattern is ${pacingLabel.toLowerCase()}. This shows when checkboxes were marked, not how long anyone played or why they chose a character.${activityNote}${activityCoverageNote}`,
+                    `${weekdayLabels[peakDay[0]]} leads with ${peakDay[1]} of ${currentActivityRows.length} check-ins · ${pacingLabel}.`,
+                    'Review weekly activity distribution', 'Uses Manila time · repeated uncheck/recheck actions do not inflate task counts',
+                    miniRowsCard('Check-ins by Manila day', dayRows, 'No timestamped check-ins yet.'), '◷');
+            }
+
+            // Compare eligible checkbox coverage per character, not raw clear counts. Zero activity
+            // is included only after 72 hours and only for characters with an established routine.
+            const characterAttentionRows = metrics.filter(item => item.eligible > 0).map(item => {
+                const currentlyEligibleTasks = new Set(item.states.filter(taskRow=>taskRow.state !== 'excluded').map(taskRow=>String(taskRow.task).toLocaleLowerCase()));
+                const checkedTasks = new Set(currentActivityRows.filter(row=>row.characterName.toLocaleLowerCase()===item.name.toLocaleLowerCase() && currentlyEligibleTasks.has(row.taskName.toLocaleLowerCase())).map(row=>row.taskName.toLocaleLowerCase()));
+                const count = checkedTasks.size;
+                return { name:item.name, eligible:item.eligible, count, rate:Math.min(100,Math.round(count/Math.max(1,item.eligible)*100)), historyActiveWeeks:item.historyActiveWeeks, isMain:item.isMain };
+            }).filter(item => item.count > 0 || (pace.elapsedHours >= 72 && item.historyActiveWeeks >= 2));
+            const attentionSorted = [...characterAttentionRows].sort((a,b)=>b.rate-a.rate || b.count-a.count || Number(b.isMain)-Number(a.isMain) || a.name.localeCompare(b.name));
+            const attentionLeader = attentionSorted[0] || null;
+            const attentionLowest = attentionSorted.length > 1 ? attentionSorted[attentionSorted.length-1] : null;
+            if (currentActivityRows.length >= 4 && attentionSorted.length >= 2 && attentionSorted[0].name !== attentionSorted[attentionSorted.length-1].name && attentionLeader.rate - attentionLowest.rate >= 15) {
+                const shareRows = attentionSorted.slice(0,5).map(item=>({name:item.name,rate:item.rate}));
+                const lowestText = attentionLowest.count === 0
+                    ? `No eligible checkboxes are currently recorded as completed for ${attentionLowest.name} this week.`
+                    : `${attentionLowest.name} has ${attentionLowest.count} of ${attentionLowest.eligible} eligible tasks checked at least once (${attentionLowest.rate}%).`;
+                const coverageCaveat = currentWeekHasFullEventCoverage ? '' : ' This is a partial-week record: event timestamps began after the current cycle started, and older checkmarks are estimates where the saved cell timestamp is available.';
+                addInsight('Character attention', 'ROSTER DISTRIBUTION · NEUTRAL COMPARISON', `${attentionLeader.name} has the highest recorded check-in coverage; ${attentionLowest.name} has the lowest.`,
+                    `${attentionLeader.name} has ${attentionLeader.count} of ${attentionLeader.eligible} eligible tasks checked at least once (${attentionLeader.rate}%). ${lowestText} This is a comparison of recorded checkbox coverage, not hours played or character importance. A lower figure can be a deliberate priority choice, so treat it as a prompt to review your rotation rather than a sign of neglect.${coverageCaveat}`,
+                    `${attentionLeader.name}: ${attentionLeader.rate}% · ${attentionLowest.name}: ${attentionLowest.rate}% of eligible tasks.`,
+                    'Review character rotation', 'Compares each character against its own eligible weekly task count',
+                    miniRowsCard('Recorded checkbox coverage', shareRows, 'Not enough check-ins to compare characters.'), '◎');
+            }
+
+            // A late-week concentration is only called out after the final 48-hour window has begun
+            // and there are enough distinct task check-ins to make the ratio informative.
+            if (currentWeekHasFullEventCoverage && pace.elapsedHours >= 120 && currentActivityRows.length >= 5) {
+                const lateShare48 = currentLate48Count / currentActivityRows.length;
+                const lateShare24 = currentLate24Count / currentActivityRows.length;
+                if ((lateShare24 >= 0.5 && currentLate24Count >= 3) || (lateShare48 >= 0.7 && currentLate48Count >= 4)) {
+                    const windowLabel = lateShare24 >= 0.5 && currentLate24Count >= 3 ? 'final 24 hours' : 'final 48 hours';
+                    const lateCount = windowLabel === 'final 24 hours' ? currentLate24Count : currentLate48Count;
+                    const lateRows = currentActivityRows.filter(row=>row.at >= activityWeekStart + (windowLabel === 'final 24 hours' ? 144 : 120) * 60 * 60 * 1000);
+                    const lateCharacterCounts = new Map();
+                    lateRows.forEach(row=>lateCharacterCounts.set(row.characterName,(lateCharacterCounts.get(row.characterName)||0)+1));
+                    const lateCharacterLeaders = [...lateCharacterCounts.entries()].sort((a,b)=>b[1]-a[1] || a[0].localeCompare(b[0]));
+                    const lateCharacterSummary = lateCharacterLeaders.slice(0,3).map(([name,count])=>`${name} (${count})`).join(', ');
+                    addInsight('Late-week concentration', 'RESET WINDOW · ACTIVITY PATTERN', `${Math.round(lateCount/currentActivityRows.length*100)}% of recorded check-ins landed in the ${windowLabel}.`,
+                        `${lateCount} of ${currentActivityRows.length} unique task check-ins were recorded in the ${windowLabel}, across ${lateCharacterCounts.size} characters. The largest late-week clusters were ${lateCharacterSummary}. That suggests a back-loaded checkbox pattern this week. It does not prove when the actual game sessions happened; it only reflects when tasks were marked complete. Consider spreading some of the routine across earlier days if that suits your schedule.`,
+                        `${lateCount}/${currentActivityRows.length} check-ins were recorded in the ${windowLabel}; highest clusters: ${lateCharacterSummary}.`,
+                        'Review the weekly schedule', 'Only shown with at least five recorded task check-ins',
+                        progressCard('Late-week check-ins', `${Math.round(lateCount/currentActivityRows.length*100)}%`, `${lateCount} of ${currentActivityRows.length} recorded completions`, lateCount/currentActivityRows.length*100, 'Top late-week character', lateCharacterLeaders[0]?.[0] || '—'), '⌛');
+                }
+            }
+
+            const previousWeekActivityStart = activityWeekStart - activityWeekMs;
+            const previousWeekFullyObserved = !!activityTrackingStartedAt && previousWeekActivityStart >= activityTrackingStartedAt;
+            if (previousWeekFullyObserved && previousActivityRows.length >= 5) {
+                const weekdayOrder = ['Sat','Sun','Mon','Tue','Wed','Thu','Fri'];
+                const weekdayLabels = { Sat:'Saturday', Sun:'Sunday', Mon:'Monday', Tue:'Tuesday', Wed:'Wednesday', Thu:'Thursday', Fri:'Friday' };
+                const counts = new Map(weekdayOrder.map(day=>[day,0]));
+                previousActivityRows.forEach(row=>{ const day=getManilaDateParts(row.at).weekday; if(counts.has(day)) counts.set(day,counts.get(day)+1); });
+                const activeDays = weekdayOrder.filter(day=>counts.get(day)>0);
+                const peak = [...counts.entries()].sort((a,b)=>b[1]-a[1] || weekdayOrder.indexOf(a[0])-weekdayOrder.indexOf(b[0]))[0];
+                const late48 = previousActivityRows.filter(row=>row.at>=previousWeekActivityStart+120*60*60*1000).length;
+                const late24 = previousActivityRows.filter(row=>row.at>=previousWeekActivityStart+144*60*60*1000).length;
+                const lateShare = Math.max(late48/previousActivityRows.length,late24/previousActivityRows.length);
+                const backLoaded = (late24>=3 && late24/previousActivityRows.length>=0.5) || (late48>=4 && late48/previousActivityRows.length>=0.7);
+                const lateWindow = late24>=3 && late24/previousActivityRows.length>=0.5 ? 'final 24 hours' : 'final 48 hours';
+                const sideRows = weekdayOrder.filter(day=>counts.get(day)>0).map(day=>({name:`${day} · ${counts.get(day)}`,rate:Math.round(counts.get(day)/previousActivityRows.length*100)}));
+                const title = backLoaded
+                    ? `${Math.round(lateShare*100)}% of last week's check-ins landed near reset.`
+                    : `${weekdayLabels[peak[0]]} was last week's busiest check-in day.`;
+                const body = backLoaded
+                    ? `${lateWindow === 'final 24 hours' ? late24 : late48} of ${previousActivityRows.length} unique character/task check-ins (${Math.round(lateShare*100)}%) were recorded in the ${lateWindow}. Check-ins also appeared on ${activeDays.length} different days. This suggests a back-loaded checkbox pattern, not necessarily that the actual play sessions all happened at those times.`
+                    : `Last week's ${previousActivityRows.length} unique character/task check-ins were spread across ${activeDays.length} days. ${weekdayLabels[peak[0]]} was the busiest with ${peak[1]} check-ins (${Math.round(peak[1]/previousActivityRows.length*100)}%). This reflects when checkboxes were marked, not playtime.`;
+                addInsight('Last week activity rhythm', 'COMPLETED WEEK · MANILA TIME', title, body,
+                    backLoaded ? `${Math.round(lateShare*100)}% of last week's check-ins were recorded in the ${lateWindow}.` : `${weekdayLabels[peak[0]]} led last week with ${peak[1]} check-ins.`,
+                    'Review last week’s pacing', 'Full event-level coverage was available for this weekly cycle',
+                    miniRowsCard('Last week · check-ins by day', sideRows, 'No day-by-day records available.'), '◷');
+            }
+
             // A character is only flagged for silence when they were genuinely active in multiple saved
             // weeks and enough of the current week has elapsed to make the absence noteworthy.
             const rotationChecks = pace.elapsedHours >= 72
@@ -10620,7 +10864,7 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
             }
 
             // Keep the carousel concise and non-repetitive. The order puts actions first, then context.
-            const orderedSlides = insightSlides.slice(0, 4);
+            const orderedSlides = insightSlides.slice(0, 6);
             const insightHtml = `${buildDeadlineStrategyBannerHtml('overview')}
               <section class="pt-overview-carousel" aria-label="Activity Insights carousel">
                 <div class="pt-overview-carousel-frame" tabindex="0" role="region" aria-roledescription="carousel" aria-label="Activity Insights. Use the left and right arrow keys to change slides.">
@@ -13969,7 +14213,7 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
 
         const LANDING_PREFERENCE_KEY = 'pantheon-tracker-default-landing-v1';
         const LANDING_OPTIONS = ['overview', 'tracker-personal', 'team-builder', 'card-database', 'member-roster', 'salary'];
-        const PANTHEON_TOOLS_VERSION = 'v1.6.9-r56';
+        const PANTHEON_TOOLS_VERSION = 'v1.6.9-r58';
         // Recent patch releases are intentionally silent. Keep the welcome/release modal
         // disabled for this build; profile and weekly-report prompts remain independent.
         const WELCOME_RELEASE_MODAL_ENABLED = false;
@@ -14709,7 +14953,7 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
 
 <script id="pantheon-release-auto-refresh">
 (() => {
-  const CURRENT_BUILD = '1.6.9-r56'; // Keep in sync with PANTHEON_TOOLS_VERSION and /version.json.
+  const CURRENT_BUILD = '1.6.9-r58'; // Keep in sync with PANTHEON_TOOLS_VERSION and /version.json.
   function parseBuildVersion(value) {
     const match = String(value || '').trim().match(/^v?(\d+)\.(\d+)\.(\d+)(?:-r(\d+))?$/i);
     if (!match) return null;

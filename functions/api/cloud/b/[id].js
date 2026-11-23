@@ -39,6 +39,74 @@ function mergeCellRecords(currentCells, incomingCells) {
   }
   return merged;
 }
+
+const progressOwnerKey = value => String(value || '').normalize('NFKC').trim().toLocaleLowerCase();
+function registeredProgressNames(member) {
+  return new Set([
+    ...arr(member?.characters).map(value => typeof value === 'object' ? (value?.name || value?.ign || '') : value),
+    ...arr(member?.characterProfiles).map(profile => profile?.name || profile?.ign || '')
+  ].map(progressOwnerKey).filter(Boolean));
+}
+function preserveForeignCharacterProgress(previous, next, session) {
+  // Admin tools may still update shared configuration, but no role may use a
+  // whole-record PUT to replace another member's character progress.
+  const owner = resolveDiscordOwnerMember(session, arr(previous?.settings?.memberDirectory));
+  const ownedNames = registeredProgressNames(owner);
+  const previousCells = obj(previous?.cells), incomingCells = obj(next?.cells), safeCells = {};
+  for (const name of new Set([...Object.keys(previousCells), ...Object.keys(incomingCells)])) {
+    const source = ownedNames.has(progressOwnerKey(name))
+      ? (Object.prototype.hasOwnProperty.call(incomingCells, name) ? incomingCells[name] : previousCells[name])
+      : previousCells[name];
+    if (source && typeof source === 'object' && Object.keys(obj(source)).length) safeCells[name] = source;
+  }
+  next.cells = safeCells;
+
+  // Weekly archives contain historical checkbox states, so they receive the same
+  // owner boundary as live cells. Preserve other characters exactly as committed.
+  const oldArchive = obj(previous?.weeklyArchive), newArchive = obj(next?.weeklyArchive), safeArchive = {};
+  for (const week of new Set([...Object.keys(oldArchive), ...Object.keys(newArchive)])) {
+    const oldWeek = obj(oldArchive[week]), newWeek = obj(newArchive[week]);
+    const oldRates = obj(oldWeek.rates), newRates = obj(newWeek.rates);
+    const oldStates = obj(oldWeek.states), newStates = obj(newWeek.states);
+    const rates = { ...oldRates }, states = { ...oldStates };
+    for (const name of new Set([...Object.keys(oldRates), ...Object.keys(newRates), ...Object.keys(oldStates), ...Object.keys(newStates)])) {
+      if (!ownedNames.has(progressOwnerKey(name))) continue;
+      if (Object.prototype.hasOwnProperty.call(newRates, name)) rates[name] = newRates[name];
+      if (Object.prototype.hasOwnProperty.call(newStates, name)) states[name] = newStates[name];
+    }
+    if (Object.keys(rates).length || Object.keys(states).length || Object.keys(oldWeek).length) {
+      safeArchive[week] = { ...oldWeek, ...newWeek, createdAt:Math.max(Number(oldWeek.createdAt)||0, Number(newWeek.createdAt)||0), taskOrder:Array.isArray(oldWeek.taskOrder) ? oldWeek.taskOrder : Array.isArray(newWeek.taskOrder) ? newWeek.taskOrder : [], rates, states };
+    }
+  }
+  next.weeklyArchive = safeArchive;
+
+  // Legacy completion-timing records also belong to the character owner.
+  const oldTiming = obj(previous?.completionTiming), newTiming = obj(next?.completionTiming), safeTiming = {};
+  for (const week of new Set([...Object.keys(oldTiming), ...Object.keys(newTiming)])) {
+    const oldChars = obj(oldTiming[week]), newChars = obj(newTiming[week]), chars = {};
+    for (const name of new Set([...Object.keys(oldChars), ...Object.keys(newChars)])) {
+      const source = ownedNames.has(progressOwnerKey(name))
+        ? (Object.prototype.hasOwnProperty.call(newChars, name) ? newChars[name] : oldChars[name])
+        : oldChars[name];
+      if (source && typeof source === 'object' && Object.keys(obj(source)).length) chars[name] = source;
+    }
+    if (Object.keys(chars).length) safeTiming[week] = chars;
+  }
+  next.completionTiming = safeTiming;
+
+  // Reset cursors are also owner-scoped. Admin settings writes must not advance
+  // someone else's missed-reset marker or alter the guild fallback boundaries.
+  next.lastDailyReset = Number(previous?.lastDailyReset) || 0;
+  next.lastWeeklyReset = Number(previous?.lastWeeklyReset) || 0;
+  const ownerRosterId = String(owner?.trackerRosterId || owner?.id || '').trim();
+  const oldResetMarkers = obj(previous?.settings?.memberResetMarkers);
+  const incomingResetMarkers = obj(next?.settings?.memberResetMarkers);
+  const safeResetMarkers = { ...oldResetMarkers };
+  if (ownerRosterId && Object.prototype.hasOwnProperty.call(incomingResetMarkers, ownerRosterId)) {
+    safeResetMarkers[ownerRosterId] = incomingResetMarkers[ownerRosterId];
+  }
+  next.settings = { ...obj(next.settings), memberResetMarkers:safeResetMarkers };
+}
 function normalizeTimingEntry(value) {
   if (typeof value === 'number' && Number.isFinite(value) && value > 0) return { state: 'done', at: value, ownerKey: '' };
   if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
@@ -350,6 +418,12 @@ export async function onRequestPut(context) {
         const separateCharacterStorage = Number(storageState?.migration_complete) === 1;
         const incomingCells = obj(next.cells);
         const cellWriteIntents = separateCharacterStorage ? [] : (Array.isArray(incomingRecord?.cellWriteIntents) ? incomingRecord.cellWriteIntents.slice(0, 5000) : []);
+        const progressOwner = resolveDiscordOwnerMember(context.data?.session, arr(previous?.settings?.memberDirectory));
+        const progressOwnerNames = registeredProgressNames(progressOwner);
+        const foreignCellIntent = cellWriteIntents.find(rawIntent => !progressOwnerNames.has(progressOwnerKey(obj(rawIntent).charName)));
+        if (foreignCellIntent) {
+          return jsonResponse({ code:'CHARACTER_OWNER_MISMATCH', message:'Character progress can only be changed by its registered owner. Administrator status does not grant checkbox-editing access.' },403);
+        }
         if (separateCharacterStorage) {
           // Preserve the immutable legacy snapshot in the main record. Live progress is
           // overlaid from character_task_cells by the read endpoints after migration.
@@ -520,6 +594,7 @@ export async function onRequestPut(context) {
         };
       }
 
+      preserveForeignCharacterProgress(previous, next, context.data?.session);
       repairBootstrapAdminOwnerLinks(next, context.data?.session);
       recordToStore = encodePantheonCompactRecord(next);
       responseRecord = recordToStore;

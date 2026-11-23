@@ -1,6 +1,6 @@
 import { jsonResponse, resolveRecordId } from '../../../../_utils/auth.js';
 import { denyNonAdminRevisionJournalAccess } from '../../../../_utils/admin-tool-access.js';
-import { getCharacterStorageState } from '../../../../_utils/character-storage.js';
+import { getCharacterStorageState, getCharacterActivityTrackingStartedAt } from '../../../../_utils/character-storage.js';
 
 // Lightweight revision check. Do not SELECT or transmit record_json unless the
 // caller detects a changed revision and fetches /latest.
@@ -23,7 +23,9 @@ export async function onRequestGet(context) {
   let characterStorageRevision = 0;
   let characterStorageReady = false;
   let characterStorageMigrating = false;
+  let activityTrackingStartedAt = 0;
   if (targetId === 'pantheon-main') {
+    try { activityTrackingStartedAt = await getCharacterActivityTrackingStartedAt(env); } catch (_) { /* Insights may be unavailable while the independent activity table is prepared. */ }
     try {
       const storage = await getCharacterStorageState(env);
       characterStorageReady = Number(storage?.migration_complete) === 1;
@@ -32,5 +34,5 @@ export async function onRequestGet(context) {
     } catch (_) { /* Legacy status remains readable until the additive migration is installed. */ }
   }
   const updatedAt = Math.max(recordUpdatedAt, characterStorageUpdatedAt);
-  return jsonResponse({ metadata: { id: requestedId, updatedAt, recordUpdatedAt, characterStorageUpdatedAt, characterStorageRevision, serverTime: Date.now(), characterStorageReady, characterStorageMigrating } });
+  return jsonResponse({ metadata: { id: requestedId, updatedAt, recordUpdatedAt, characterStorageUpdatedAt, characterStorageRevision, activityTrackingStartedAt, serverTime: Date.now(), characterStorageReady, characterStorageMigrating } });
 }
