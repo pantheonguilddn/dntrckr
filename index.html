@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Pantheon Tools v1.6.9-r65</title>
+    <title>Pantheon Tools v1.6.9-r66</title>
     <style>
         body {
             font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
@@ -3921,6 +3921,40 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
 
 
 
+
+<style id="pantheon-r66-global-event-banner-visibility">
+  :root { --pantheon-toolbar-height: 72px; }
+  /* The toolbar is fixed and removed from normal flow. Reserve its measured height
+     plus the announcement strip so the strip cannot sit underneath the toolbar. */
+  html body,
+  html body.pantheon-discord-sidebar,
+  html body.pantheon-discord-sidebar.pantheon-presence-collapsed {
+    padding-top: calc(var(--pantheon-toolbar-height, 72px) + 50px) !important;
+  }
+  /* Keep the announcement visibly pinned below the fixed toolbar on every app page.
+     The toolbar remains above it in stacking order; the two no longer overlap. */
+  #overview-event-notice.guild-event-announcement {
+    position: fixed !important;
+    top: calc(var(--pantheon-toolbar-height, 72px) + 6px) !important;
+    left: 0 !important;
+    right: 0 !important;
+    z-index: 1190 !important;
+    display: flex !important;
+    visibility: visible !important;
+    opacity: 1 !important;
+    width: min(calc(100% - 20px), 1600px) !important;
+    min-height: 34px !important;
+    margin: 0 auto !important;
+    box-sizing: border-box !important;
+    pointer-events: auto !important;
+  }
+  @media (max-width: 760px) {
+    #overview-event-notice.guild-event-announcement {
+      width: calc(100% - 14px) !important;
+      min-height: 32px !important;
+    }
+  }
+</style>
 </head>
 <body>
     <div id="pantheon-auth-gate" role="dialog" aria-modal="true" aria-labelledby="pantheon-auth-title">
@@ -14422,7 +14456,7 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
 
         const LANDING_PREFERENCE_KEY = 'pantheon-tracker-default-landing-v1';
         const LANDING_OPTIONS = ['overview', 'tracker-personal', 'team-builder', 'card-database', 'member-roster', 'salary'];
-        const PANTHEON_TOOLS_VERSION = 'v1.6.9-r65';
+        const PANTHEON_TOOLS_VERSION = 'v1.6.9-r66';
         // Recent patch releases are intentionally silent. Keep the welcome/release modal
         // disabled for this build; profile and weekly-report prompts remain independent.
         const WELCOME_RELEASE_MODAL_ENABLED = false;
@@ -15162,7 +15196,7 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
 
 <script id="pantheon-release-auto-refresh">
 (() => {
-  const CURRENT_BUILD = '1.6.9-r65'; // Keep in sync with PANTHEON_TOOLS_VERSION and /version.json.
+  const CURRENT_BUILD = '1.6.9-r66'; // Keep in sync with PANTHEON_TOOLS_VERSION and /version.json.
   function parseBuildVersion(value) {
     const match = String(value || '').trim().match(/^v?(\d+)\.(\d+)\.(\d+)(?:-r(\d+))?$/i);
     if (!match) return null;
@@ -16672,5 +16706,39 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
 })();
 </script>
 
+
+<script id="pantheon-r66-event-banner-toolbar-measure">
+(() => {
+  'use strict';
+  const root = document.documentElement;
+  const toolbar = document.querySelector('.controls');
+  if (!root || !toolbar) return;
+  let lastHeight = 0;
+  let rafId = 0;
+  const measure = () => {
+    rafId = 0;
+    const measured = Math.max(72, Math.ceil(toolbar.getBoundingClientRect().height || 72));
+    if (measured !== lastHeight) {
+      lastHeight = measured;
+      root.style.setProperty('--pantheon-toolbar-height', `${measured}px`);
+    }
+  };
+  const scheduleMeasure = () => {
+    if (rafId) return;
+    rafId = window.requestAnimationFrame(measure);
+  };
+  measure();
+  if (typeof ResizeObserver === 'function') {
+    const observer = new ResizeObserver(scheduleMeasure);
+    observer.observe(toolbar);
+  }
+  window.addEventListener('resize', scheduleMeasure, { passive: true });
+  window.addEventListener('orientationchange', scheduleMeasure, { passive: true });
+  window.addEventListener('load', scheduleMeasure, { once: true });
+  if (document.fonts && document.fonts.ready && typeof document.fonts.ready.then === 'function') {
+    document.fonts.ready.then(scheduleMeasure).catch(() => {});
+  }
+})();
+</script>
 </body>
 </html>

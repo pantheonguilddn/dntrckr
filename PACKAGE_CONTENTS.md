@@ -1,13 +1,9 @@
-# Pantheon Tools r65 GitHub package
+# Pantheon Tools r66 GitHub package
 
-This archive contains the root-level Cloudflare Pages application, Functions, static assets, `version.json`, and the r65 deployment documentation.
+This archive contains the root-level Cloudflare Pages app, Pages Functions, static assets, version manifest, deployment notes, and regression tests.
 
-The release marker is synchronized as `1.6.9-r65` / `v1.6.9-r65` in:
-- HTML title
-- in-app release marker
-- automatic refresh checker
-- `/version.json`
+The release marker is synchronized to `1.6.9-r66` / `v1.6.9-r66` in the document title, in-app release marker, automatic refresh checker, and `/version.json`.
 
-It includes a regression test for release marker consistency and protection against repeated auto-reloads when an edge cache temporarily serves an older HTML shell.
+The global Events strip is pinned directly below the fixed toolbar, uses a responsive toolbar-height measurement, and reserves page space so it cannot be hidden under the toolbar or overlap page content. It remains visible across every app page, including when no event is active.
 
-Deployment: replace corresponding files in the existing GitHub repository and push to the Cloudflare Pages production branch. No reset Worker or new secret is required.
+Deploy by replacing corresponding files in the existing GitHub repository and pushing to the Cloudflare Pages production branch. No new Worker, secret, D1 migration, SQL, or browser-storage reset is required.
