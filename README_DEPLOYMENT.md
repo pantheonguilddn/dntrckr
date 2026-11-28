@@ -1,3 +1,3 @@
-# Pantheon Tools v1.6.9-r70
+# Pantheon Tools r72 deployment
 
-GitHub-first Cloudflare Pages package. Replace corresponding files in the existing `pantheonguilddn/dntrckr` repository, preserve `.git`, commit, and push to the connected production branch. This corrective release unifies the auto-refresh checker with the application's single release marker and strengthens release/banner regression tests. No D1 migration or additional service is introduced. See `Pantheon_Tools_v1.6.9-r70_GITHUB_DEPLOYMENT.md`.
+Replace the existing GitHub repository files with this package and push to the production branch. Cloudflare Pages deploys automatically. No D1 changes, new Worker, secrets, bindings, or manual deployment commands are needed.

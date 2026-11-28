@@ -3,7 +3,7 @@ import { loadCommunityDirectory, findConfirmedMemberByDiscordId, publicMemberPro
 
 // The client heartbeats every 60 seconds. A 150-second window tolerates a missed
 // heartbeat without keeping a closed browser online for too long.
-const ONLINE_WINDOW_MS = 150_000;
+const ONLINE_WINDOW_MS = 210_000;
 let presenceSchemaPromise = null;
 
 async function ensurePresenceTable(env) {
@@ -83,11 +83,31 @@ async function listAuthorizedUsers(env, now = Date.now()) {
   });
 }
 
-export async function onRequestGet({ env, data }) {
+export async function onRequestGet(context) {
+  const { env, data, request } = context;
   if (!data?.session) return jsonResponse({ error: 'Authentication required.' }, 401);
+  // Every authenticated member sees the same guild presence/profile list. Cache it
+  // briefly at each Cloudflare edge after middleware authentication so a whole guild
+  // of open tabs does not rescan allowed_users + sessions + the main directory row.
+  const edgeCache = globalThis.caches?.default;
+  const cacheKey = new Request(`${new URL(request.url).origin}/__pantheon-cache/presence-v1`);
+  if (edgeCache) {
+    try {
+      const cached = await edgeCache.match(cacheKey);
+      if (cached) return jsonResponse(await cached.json(), 200, { 'X-Pantheon-D1-Cache':'HIT' });
+    } catch (_) { /* Fall through to D1 when the cache is unavailable. */ }
+  }
   try {
     await ensurePresenceTable(env);
-    return jsonResponse({ users: await listAuthorizedUsers(env) });
+    const payload = { users: await listAuthorizedUsers(env) };
+    if (edgeCache) {
+      try {
+        const cacheResponse = new Response(JSON.stringify(payload), { headers:{ 'Content-Type':'application/json; charset=utf-8', 'Cache-Control':'public, s-maxage=60' } });
+        const write = edgeCache.put(cacheKey, cacheResponse);
+        if (typeof context.waitUntil === 'function') context.waitUntil(write); else await write;
+      } catch (_) { /* The live D1 result is still returned if caching fails. */ }
+    }
+    return jsonResponse(payload, 200, { 'X-Pantheon-D1-Cache':'MISS' });
   } catch (_) {
     return jsonResponse({ error: 'Could not read member presence.' }, 503);
   }

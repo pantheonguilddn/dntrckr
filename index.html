@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Pantheon Tools v1.6.9-r70</title>
+    <title>Pantheon Tools v1.6.9-r72</title>
     <style>
         body {
             font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
@@ -3496,7 +3496,7 @@ body.developer-mode-active .app-page button:hover { outline-offset:2px; }
 </style>
 
 
-<style id="pantheon-r71-unified-extra-exclusion">
+<style id="pantheon-r72-unified-extra-exclusion">
 .registration-default-na{display:flex;align-items:flex-start;gap:9px;padding:10px 11px;border:1px solid var(--pt-border,#555);border-radius:8px;background:var(--pt-surface-soft,#292933);color:var(--pt-text,#eee);cursor:pointer}
 .registration-default-na>input{flex:0 0 auto;width:auto!important;margin:2px 0 0;accent-color:var(--pt-accent,#608bd9)}
 .registration-default-na>span{display:grid;gap:3px;min-width:0}
@@ -8054,7 +8054,7 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
             }
             // Focus, visibility, and in-app navigation can fire back-to-back. A recent
             // revision check already covers all of them; avoid issuing duplicate D1 reads.
-            if(Date.now() - lastRemoteRefreshAttemptAt < 5000) return false;
+            if(Date.now() - lastRemoteRefreshAttemptAt < 60000) return false;
             if(!hasCloudConfig()){
                 if(isTrackerPageCurrentlyVisible())setTrackerLiveSyncNote('error','Local mode · cloud sync unavailable');
                 return false;
@@ -8170,6 +8170,7 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
         let localResetBoundaryTarget = 0;
         let localResetReconcileBusy = false;
         let localResetReconciledBoundary = 0;
+        let localResetLastAttemptAt = 0;
         let localResetWatchdogTimer = null;
         let resetSyncBoostUntil = 0;
         const WEEKLY_RESET_INTERVAL_MS = 7 * 24 * 60 * 60 * 1000;
@@ -8206,6 +8207,12 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
         async function reconcileLocalResetAndRefresh() {
             if (localResetReconcileBusy) return false;
             if (document.visibilityState !== 'visible') { scheduleLocalResetRetry(30000); return false; }
+            const dueBoundary = getTargetResetTimeUTC(true);
+            if (serverClockCalibrated && pantheonNow() >= dueBoundary && localResetReconciledBoundary < dueBoundary) {
+                const sinceAttempt = Date.now() - localResetLastAttemptAt;
+                if (localResetLastAttemptAt && sinceAttempt < 60000) { scheduleLocalResetRetry(60000 - sinceAttempt); return false; }
+            }
+            localResetLastAttemptAt = Date.now();
             localResetReconcileBusy = true;
             let completedBoundary = 0;
             try {
@@ -8231,7 +8238,7 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
                 const currentWeeklyBoundary = getTargetResetTimeUTC(true);
                 if (pantheonNow() < currentWeeklyBoundary) { scheduleLocalResetBoundaryCheck(); return true; }
                 completedBoundary = currentWeeklyBoundary;
-                resetSyncBoostUntil = Date.now() + 2 * 60 * 1000;
+                resetSyncBoostUntil = Date.now() + 30 * 1000;
                 lastRemoteRefreshAttemptAt = 0;
                 const resetChanged = checkAutoResets();
                 if (resetChanged) {
@@ -8276,9 +8283,9 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
             if(localResetWatchdogTimer) clearInterval(localResetWatchdogTimer);
             remoteRefreshTimer = setInterval(()=>{
                 if(document.visibilityState !== 'visible')return;
-                const cadence=Date.now()<resetSyncBoostUntil?5000:(isTrackerPageCurrentlyVisible()?15000:120000);
+                const cadence=Date.now()<resetSyncBoostUntil?30000:(isTrackerPageCurrentlyVisible()?120000:300000);
                 if(Date.now()-lastRemoteRefreshAttemptAt>=cadence)refreshSharedDataIfChanged();
-            },5000);
+            },15000);
             // A watchdog catches boundary timers throttled by background tabs or sleep.
             // It only resets this authenticated owner's characters, never the guild roster.
             localResetWatchdogTimer = setInterval(() => {
@@ -8834,7 +8841,7 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
             if (!key || isBountyListTask(taskName)) return false;
             // Admin Console #5 Extra Dungeons is the canonical catalogue for tasks that
             // start at N/A. Keep defaultExcludedTasks in the lookup for backwards
-            // compatibility with r68-r70 records; both lists are synchronized on save.
+            // compatibility with r68-r72 records; both lists are synchronized on save.
             const excluded = [
                 ...(cloudData.settings?.extraDungeonTasks || []),
                 ...(cloudData.settings?.defaultExcludedTasks || [])
@@ -9344,7 +9351,7 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
                 onlinePresenceHeartbeatBusy = true;
             } else {
                 if (onlinePresenceListBusy) { onlinePresenceListQueued = true; return; }
-                if (!force && now - lastPresenceFetchAt < 30000) return;
+                if (!force && now - lastPresenceFetchAt < 240000) return;
                 onlinePresenceListBusy = true;
             }
             const controller = new AbortController();
@@ -9397,8 +9404,8 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
             if (onlinePresenceListTimer) clearInterval(onlinePresenceListTimer);
             refreshOnlinePresence(false, true);
             refreshOnlinePresence(true, true);
-            onlinePresenceTimer = setInterval(() => refreshOnlinePresence(true), 60000);
-            onlinePresenceListTimer = setInterval(() => refreshOnlinePresence(false), 90000);
+            onlinePresenceTimer = setInterval(() => refreshOnlinePresence(true), 90000);
+            onlinePresenceListTimer = setInterval(() => refreshOnlinePresence(false), 300000);
             // Guild Forum is deliberately loaded on demand. No idle message polling or private-DM history scans.
             document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') refreshPresenceAfterResume(); });
             window.addEventListener('focus', () => refreshPresenceAfterResume());
@@ -14554,7 +14561,7 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
 
         const LANDING_PREFERENCE_KEY = 'pantheon-tracker-default-landing-v1';
         const LANDING_OPTIONS = ['overview', 'tracker-personal', 'team-builder', 'card-database', 'member-roster', 'salary'];
-        const PANTHEON_TOOLS_VERSION = 'v1.6.9-r70';
+        const PANTHEON_TOOLS_VERSION = 'v1.6.9-r72';
         // Recent patch releases are intentionally silent. Keep the welcome/release modal
         // disabled for this build; profile and weekly-report prompts remain independent.
         const WELCOME_RELEASE_MODAL_ENABLED = false;

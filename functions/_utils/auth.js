@@ -49,12 +49,27 @@ export function randomToken() {
 export const sessionCookie = SESSION_COOKIE;
 export const stateCookie = STATE_COOKIE;
 
-export async function getSession(request, env) {
+export async function getSession(request, env, waitUntil) {
   if (!env?.PANTHEON_DB) return null;
   const token = getCookie(request, SESSION_COOKIE);
   if (!token) return null;
   const tokenHash = await sha256(token);
   const now = Date.now();
+  // Every protected API request passes through middleware. A tiny per-edge cache
+  // prevents repeated indexed session/allowlist reads during frequent Tracker calls.
+  // Revocation/role changes propagate within at most 15 seconds; saves still reach
+  // D1 and the cache is never used for writes or session creation/deletion.
+  const edgeCache = globalThis.caches?.default;
+  const cacheKey = new Request(`${new URL(request.url).origin}/__pantheon-cache/session/${tokenHash}`);
+  if (edgeCache) {
+    try {
+      const cached = await edgeCache.match(cacheKey);
+      if (cached) {
+        const session = await cached.json();
+        if (session && Number(session.expiresAt) > now) return session;
+      }
+    } catch (_) { /* An unavailable edge cache falls through to authoritative D1. */ }
+  }
   const row = await env.PANTHEON_DB.prepare(`
     SELECT s.discord_id, s.username, s.avatar, s.expires_at, a.role, a.label
     FROM sessions s
@@ -79,7 +94,7 @@ export async function getSession(request, env) {
       renewalCookie = makeSessionCookie(token, SESSION_TTL_SECONDS);
     } catch (_) { /* Retry renewal on the next request while the existing session remains valid. */ }
   }
-  return {
+  const session = {
     discordId,
     username: String(row.username || row.label || 'Discord member'),
     label: String(row.label || ''),
@@ -92,6 +107,14 @@ export async function getSession(request, env) {
     expiresAt,
     renewalCookie
   };
+  if (edgeCache) {
+    try {
+      const cacheResponse = new Response(JSON.stringify(session), { headers:{ 'Content-Type':'application/json; charset=utf-8', 'Cache-Control':'public, s-maxage=15' } });
+      const write = edgeCache.put(cacheKey, cacheResponse);
+      if (typeof waitUntil === 'function') waitUntil(write); else await write;
+    } catch (_) { /* Session authorization remains valid if edge caching is unavailable. */ }
+  }
+  return session;
 }
 
 export async function requireAdmin(context) {

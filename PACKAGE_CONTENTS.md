@@ -1,3 +1,3 @@
-# Package Contents — Pantheon Tools r70
+# Package Contents — Pantheon Tools r72
 
-Root-level Cloudflare Pages package for `pantheonguilddn/dntrckr`. Includes r70 application files, Pages Functions, schema reference, assets, cache headers, version manifest, strengthened release consistency regression test, corrected banner layout tests, and GitHub deployment notes. No database migration or additional service is introduced.
+Complete GitHub-ready Cloudflare Pages project with r72 application, Pages Functions, schema reference, assets, no-store static headers, release manifest, and automated regression tests for D1 read amplification containment.
