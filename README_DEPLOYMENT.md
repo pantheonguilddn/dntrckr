@@ -1,7 +1,3 @@
-# Pantheon Tools r68
+# Pantheon Tools r69
 
-GitHub deployment package for the existing `pantheonguilddn/dntrckr` repository.
-
-Extract the ZIP into your existing local repository, replace matching package files, keep `.git`, then commit and push to the Cloudflare Pages production branch. See `Pantheon_Tools_v1.6.9-r68_GITHUB_DEPLOYMENT.md` for details.
-
-No D1 migration, manual SQL, Worker, new secret, OAuth change, or browser-storage reset is required for r68.
+GitHub-first Cloudflare Pages package. Copy the root contents into the existing repository, preserve `.git`, commit, and push to the connected production branch. This release only changes the Events banner presentation and the small workspace offset needed to clear it. No D1 migration or additional service is introduced. See `Pantheon_Tools_v1.6.9-r69_GITHUB_DEPLOYMENT.md`.

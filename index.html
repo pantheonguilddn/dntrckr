@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Pantheon Tools v1.6.9-r68</title>
+    <title>Pantheon Tools v1.6.9-r69</title>
     <style>
         body {
             font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
@@ -3922,7 +3922,7 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
 
 
 
-<style id="pantheon-r68-sidebar-aligned-static-events-banner">
+<style id="pantheon-r69-grouped-events-banner">
   :root { --pantheon-toolbar-height: 72px; }
   /* Overlay the strip in the existing narrow top padding below the fixed toolbar.
      Deliberately do not add body padding, margins, or a reserved spacer: the workspace
@@ -3955,6 +3955,8 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
     overflow: hidden !important;
     pointer-events: none !important;
   }
+  #overview-event-notice[hidden],
+  #overview-event-notice [hidden] { display:none !important; }
   #overview-event-notice .guild-event-announcement-pulse {
     width: 6px !important;
     height: 6px !important;
@@ -3975,23 +3977,59 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
     overflow: hidden !important;
     text-overflow: ellipsis !important;
   }
+  #overview-event-notice .guild-event-announcement-divider {
+    flex:0 0 auto !important;
+    color:color-mix(in srgb,var(--pt-text) 55%,transparent) !important;
+    font-size:.65rem !important;
+    font-weight:900 !important;
+  }
+  #overview-event-notice .guild-event-announcement-upcoming-label,
+  #overview-event-notice .guild-event-announcement-upcoming-message {
+    color:#987000 !important;
+  }
+  :root[data-pantheon-theme="dark"] #overview-event-notice .guild-event-announcement-upcoming-label,
+  :root[data-pantheon-theme="dark"] #overview-event-notice .guild-event-announcement-upcoming-message {
+    color:#f0c94f !important;
+  }
+  @keyframes pantheonUpNextFade {
+    0%,100% { opacity:1; }
+    50% { opacity:.42; }
+  }
+  @media (prefers-reduced-motion:no-preference) {
+    #overview-event-notice .guild-event-announcement-upcoming-label {
+      animation:pantheonUpNextFade 2.4s ease-in-out infinite;
+    }
+  }
+  @media (prefers-reduced-motion:reduce) {
+    #overview-event-notice .guild-event-announcement-upcoming-label { animation:none !important; }
+  }
   @media (min-width: 1200px) {
     #overview-event-notice.guild-event-announcement {
       left: var(--pantheon-event-left, 334px) !important;
       right: 0 !important;
       width: auto !important;
     }
+    /* Only the workspace column moves below the strip. The navigation and presence
+       sidebar retain their existing position and the banner begins after the sidebar. */
+    #pantheon-r20-workspace { padding-top:24px !important; box-sizing:border-box !important; }
+  }
+  @media (max-width: 1199px) {
+    /* Mobile/tablet navigation stacks above the workspace. Move the whole shell below
+       the strip so it never covers the navigation or first workspace content. */
+    .pantheon-r20-shell {
+      margin-top:calc(var(--pantheon-toolbar-height,72px) + 24px) !important;
+    }
   }
   @media (max-width: 760px) {
     #overview-event-notice.guild-event-announcement {
-      height: 22px !important;
-      min-height: 22px !important;
-      max-height: 22px !important;
-      padding: 1px 8px !important;
-      gap: 6px !important;
+      height:22px !important;
+      min-height:22px !important;
+      max-height:22px !important;
+      padding:1px 8px !important;
+      gap:6px !important;
     }
-    #overview-event-notice .guild-event-announcement-label { font-size: .49rem !important; }
-    #overview-event-notice .guild-event-announcement-message { font-size: .59rem !important; }
+    #overview-event-notice .guild-event-announcement-label { font-size:.49rem !important; }
+    #overview-event-notice .guild-event-announcement-message { font-size:.59rem !important; }
   }
 </style>
 </head>
@@ -4049,8 +4087,13 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
     <!-- Global guild events strip: outside page panels so it remains visible on every tool. -->
     <div class="guild-event-announcement is-empty" id="overview-event-notice" role="status" aria-live="off" aria-label="Pantheon guild event announcements">
         <span class="guild-event-announcement-pulse" aria-hidden="true"></span>
-        <span class="guild-event-announcement-label" id="overview-event-notice-label">EVENTS</span>
-        <span class="guild-event-announcement-message" id="overview-event-notice-message">No live guild events right now. New schedules and announcements will appear here.</span>
+        <span class="guild-event-announcement-label guild-event-announcement-live-label" id="overview-event-notice-live-label" hidden>LIVE EVENT</span>
+        <span class="guild-event-announcement-message guild-event-announcement-live-message" id="overview-event-notice-live-message" hidden></span>
+        <span class="guild-event-announcement-divider" id="overview-event-notice-divider" aria-hidden="true" hidden>|</span>
+        <span class="guild-event-announcement-label guild-event-announcement-upcoming-label" id="overview-event-notice-upcoming-label" hidden>UP NEXT</span>
+        <span class="guild-event-announcement-message guild-event-announcement-upcoming-message" id="overview-event-notice-upcoming-message" hidden></span>
+        <span class="guild-event-announcement-label guild-event-announcement-empty-label" id="overview-event-notice-empty-label">GUILD NOTICE</span>
+        <span class="guild-event-announcement-message guild-event-announcement-empty-message" id="overview-event-notice-empty-message">No live guild events right now. New schedules and announcements will appear here.</span>
     </div>
 
     <aside class="tool-drawer" id="tool-drawer" hidden aria-hidden="true">
@@ -10033,37 +10076,62 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
                 const description = String(item.description || '').trim();
                 candidates.push({
                     key:`${item.key}:${window.start}:${window.end}`,
-                    label:active ? 'LIVE EVENT' : 'UP NEXT',
                     status:active ? 'active' : 'upcoming',
                     message:`${item.name}${description ? ` · ${description}` : ''} · ${countdown}`,
                     sort:active ? 0 : 1,
-                    start:window.start
+                    start:active ? window.end : window.start
                 });
             });
             candidates.sort((a,b)=>a.sort-b.sort || a.start-b.start || a.message.localeCompare(b.message));
-            return candidates.length ? candidates : [{ key:'default-guild-notice', label:'GUILD NOTICE', status:'empty', message:'No live guild events right now. New schedules and announcements will appear here.' }];
+            return candidates;
         }
         function updateOverviewEventNotice() {
             const el = document.getElementById('overview-event-notice');
             if (!el) return;
-            const label = el.querySelector('#overview-event-notice-label');
-            const message = el.querySelector('#overview-event-notice-message');
-            if (!label || !message) return;
+            const get = id => el.querySelector(`#${id}`);
+            const liveLabel = get('overview-event-notice-live-label');
+            const liveMessage = get('overview-event-notice-live-message');
+            const divider = get('overview-event-notice-divider');
+            const upcomingLabel = get('overview-event-notice-upcoming-label');
+            const upcomingMessage = get('overview-event-notice-upcoming-message');
+            const emptyLabel = get('overview-event-notice-empty-label');
+            const emptyMessage = get('overview-event-notice-empty-message');
+            if (![liveLabel,liveMessage,divider,upcomingLabel,upcomingMessage,emptyLabel,emptyMessage].every(Boolean)) return;
+
             const items = buildOverviewEventMessages(Date.now());
-            const allMessages = items.map(item => `${item.label}: ${item.message}`);
-            label.textContent = 'EVENTS';
-            message.textContent = allMessages.join('  |  ');
-            message.title = allMessages.join(' | ');
-            el.setAttribute('aria-label', `Guild events: ${allMessages.join(' | ')}`);
-            const hasLive = items.some(item => item.status === 'active');
-            const hasUpcoming = items.some(item => item.status === 'upcoming');
+            const liveItems = items.filter(item => item.status === 'active');
+            const upcomingItems = items.filter(item => item.status === 'upcoming');
+            const hasLive = liveItems.length > 0;
+            const hasUpcoming = upcomingItems.length > 0;
+            const hasEvents = hasLive || hasUpcoming;
+            const groupText = list => list.map(item => item.message).join('  ·  ');
+            const liveText = groupText(liveItems);
+            const upcomingText = groupText(upcomingItems);
+
+            liveLabel.hidden = !hasLive;
+            liveMessage.hidden = !hasLive;
+            divider.hidden = !(hasLive && hasUpcoming);
+            upcomingLabel.hidden = !hasUpcoming;
+            upcomingMessage.hidden = !hasUpcoming;
+            emptyLabel.hidden = hasEvents;
+            emptyMessage.hidden = hasEvents;
+
+            liveMessage.textContent = liveText;
+            liveMessage.title = liveText;
+            upcomingMessage.textContent = upcomingText;
+            upcomingMessage.title = upcomingText;
+            emptyMessage.textContent = 'No live guild events right now. New schedules and announcements will appear here.';
+            const fullText = [hasLive ? `LIVE EVENT: ${liveText}` : '', hasUpcoming ? `UP NEXT: ${upcomingText}` : '', !hasEvents ? emptyMessage.textContent : ''].filter(Boolean).join(' | ');
+            el.setAttribute('aria-label', `Guild events: ${fullText}`);
             el.classList.toggle('is-event-live', hasLive);
             el.classList.toggle('is-upcoming', !hasLive && hasUpcoming);
-            el.classList.toggle('is-empty', items.length === 1 && items[0].status === 'empty');
-            // Refresh countdown text only; the announcements remain together in one static line.
+            el.classList.toggle('is-empty', !hasEvents);
+
+            // Countdown values update in place; categories do not rotate or repeat per event.
             if (!overviewEventCountdownTimer) overviewEventCountdownTimer = window.setInterval(updateOverviewEventNotice, 30000);
         }
-        // Show all active and near-term announcements together, separated by vertical bars.
+        // Render all active events under one LIVE EVENT heading and all scheduled events
+        // under one fading yellow UP NEXT heading, separated by a single vertical bar.
         updateOverviewEventNotice();
 
         function updateOverviewProfile(user) {
@@ -14486,7 +14554,7 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
 
         const LANDING_PREFERENCE_KEY = 'pantheon-tracker-default-landing-v1';
         const LANDING_OPTIONS = ['overview', 'tracker-personal', 'team-builder', 'card-database', 'member-roster', 'salary'];
-        const PANTHEON_TOOLS_VERSION = 'v1.6.9-r68';
+        const PANTHEON_TOOLS_VERSION = 'v1.6.9-r69';
         // Recent patch releases are intentionally silent. Keep the welcome/release modal
         // disabled for this build; profile and weekly-report prompts remain independent.
         const WELCOME_RELEASE_MODAL_ENABLED = false;
@@ -16737,7 +16805,7 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
 </script>
 
 
-<script id="pantheon-r68-event-banner-layout-measure">
+<script id="pantheon-r69-event-banner-layout-measure">
 (() => {
   'use strict';
   const root = document.documentElement;
@@ -16770,7 +16838,7 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
   }
 })();
 </script>
-<script id="pantheon-r68-event-banner-sidebar-offset">
+<script id="pantheon-r69-event-banner-sidebar-offset">
 (() => {
   'use strict';
   const root = document.documentElement;
