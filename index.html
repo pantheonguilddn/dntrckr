@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Pantheon Tools v1.6.9-r66</title>
+    <title>Pantheon Tools v1.6.9-r67</title>
     <style>
         body {
             font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
@@ -3922,37 +3922,64 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
 
 
 
-<style id="pantheon-r66-global-event-banner-visibility">
+<style id="pantheon-r67-compact-global-event-banner">
   :root { --pantheon-toolbar-height: 72px; }
-  /* The toolbar is fixed and removed from normal flow. Reserve its measured height
-     plus the announcement strip so the strip cannot sit underneath the toolbar. */
-  html body,
-  html body.pantheon-discord-sidebar,
-  html body.pantheon-discord-sidebar.pantheon-presence-collapsed {
-    padding-top: calc(var(--pantheon-toolbar-height, 72px) + 50px) !important;
-  }
-  /* Keep the announcement visibly pinned below the fixed toolbar on every app page.
-     The toolbar remains above it in stacking order; the two no longer overlap. */
+  /* Overlay the strip in the existing narrow top padding below the fixed toolbar.
+     Deliberately do not add body padding, margins, or a reserved spacer: the workspace
+     stays exactly where it was before the banner was introduced. */
   #overview-event-notice.guild-event-announcement {
     position: fixed !important;
-    top: calc(var(--pantheon-toolbar-height, 72px) + 6px) !important;
+    top: var(--pantheon-toolbar-height, 72px) !important;
     left: 0 !important;
     right: 0 !important;
     z-index: 1190 !important;
     display: flex !important;
     visibility: visible !important;
     opacity: 1 !important;
-    width: min(calc(100% - 20px), 1600px) !important;
-    min-height: 34px !important;
-    margin: 0 auto !important;
+    align-items: center !important;
+    gap: 8px !important;
+    width: 100% !important;
+    height: 24px !important;
+    min-height: 24px !important;
+    max-height: 24px !important;
+    margin: 0 !important;
+    padding: 2px 12px !important;
     box-sizing: border-box !important;
-    pointer-events: auto !important;
+    border: 0 !important;
+    border-bottom: 1px solid color-mix(in srgb, var(--pt-positive) 42%, var(--pt-border)) !important;
+    border-radius: 0 !important;
+    background: color-mix(in srgb, var(--pt-positive) 19%, var(--pt-surface)) !important;
+    box-shadow: none !important;
+    font-size: .64rem !important;
+    line-height: 1.15 !important;
+    overflow: hidden !important;
+    pointer-events: none !important;
+  }
+  #overview-event-notice .guild-event-announcement-pulse {
+    width: 6px !important;
+    height: 6px !important;
+    flex: 0 0 6px !important;
+    box-shadow: none !important;
+  }
+  #overview-event-notice .guild-event-announcement-label {
+    font-size: .53rem !important;
+    letter-spacing: .09em !important;
+  }
+  #overview-event-notice .guild-event-announcement-message {
+    min-width: 0 !important;
+    font-size: .63rem !important;
+    line-height: 1.1 !important;
   }
   @media (max-width: 760px) {
     #overview-event-notice.guild-event-announcement {
-      width: calc(100% - 14px) !important;
-      min-height: 32px !important;
+      height: 22px !important;
+      min-height: 22px !important;
+      max-height: 22px !important;
+      padding: 1px 8px !important;
+      gap: 6px !important;
     }
+    #overview-event-notice .guild-event-announcement-label { font-size: .49rem !important; }
+    #overview-event-notice .guild-event-announcement-message { font-size: .59rem !important; }
   }
 </style>
 </head>
@@ -14456,7 +14483,7 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
 
         const LANDING_PREFERENCE_KEY = 'pantheon-tracker-default-landing-v1';
         const LANDING_OPTIONS = ['overview', 'tracker-personal', 'team-builder', 'card-database', 'member-roster', 'salary'];
-        const PANTHEON_TOOLS_VERSION = 'v1.6.9-r66';
+        const PANTHEON_TOOLS_VERSION = 'v1.6.9-r67';
         // Recent patch releases are intentionally silent. Keep the welcome/release modal
         // disabled for this build; profile and weekly-report prompts remain independent.
         const WELCOME_RELEASE_MODAL_ENABLED = false;
@@ -15196,7 +15223,7 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
 
 <script id="pantheon-release-auto-refresh">
 (() => {
-  const CURRENT_BUILD = '1.6.9-r66'; // Keep in sync with PANTHEON_TOOLS_VERSION and /version.json.
+  const CURRENT_BUILD = '1.6.9-r67'; // Keep in sync with PANTHEON_TOOLS_VERSION and /version.json.
   function parseBuildVersion(value) {
     const match = String(value || '').trim().match(/^v?(\d+)\.(\d+)\.(\d+)(?:-r(\d+))?$/i);
     if (!match) return null;
@@ -16707,7 +16734,7 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
 </script>
 
 
-<script id="pantheon-r66-event-banner-toolbar-measure">
+<script id="pantheon-r67-event-banner-toolbar-measure">
 (() => {
   'use strict';
   const root = document.documentElement;
