@@ -1,12 +1,5 @@
 const SESSION_COOKIE = '__Host-pantheon_session';
 const STATE_COOKIE = '__Host-pantheon_oauth_state';
-export const SESSION_TTL_SECONDS = 30 * 24 * 60 * 60;
-const SESSION_TTL_MS = SESSION_TTL_SECONDS * 1000;
-const SESSION_RENEW_WINDOW_MS = 14 * 24 * 60 * 60 * 1000;
-
-export function makeSessionCookie(token, maxAgeSeconds = SESSION_TTL_SECONDS) {
-  return `${SESSION_COOKIE}=${token}; Path=/; Max-Age=${Math.max(0, Math.floor(maxAgeSeconds))}; HttpOnly; Secure; SameSite=Lax`;
-}
 
 export function jsonResponse(data, status = 200, extraHeaders = {}) {
   return new Response(JSON.stringify(data), {
@@ -49,27 +42,12 @@ export function randomToken() {
 export const sessionCookie = SESSION_COOKIE;
 export const stateCookie = STATE_COOKIE;
 
-export async function getSession(request, env, waitUntil) {
+export async function getSession(request, env) {
   if (!env?.PANTHEON_DB) return null;
   const token = getCookie(request, SESSION_COOKIE);
   if (!token) return null;
   const tokenHash = await sha256(token);
   const now = Date.now();
-  // Every protected API request passes through middleware. A tiny per-edge cache
-  // prevents repeated indexed session/allowlist reads during frequent Tracker calls.
-  // Revocation/role changes propagate within at most 15 seconds; saves still reach
-  // D1 and the cache is never used for writes or session creation/deletion.
-  const edgeCache = globalThis.caches?.default;
-  const cacheKey = new Request(`${new URL(request.url).origin}/__pantheon-cache/session/${tokenHash}`);
-  if (edgeCache) {
-    try {
-      const cached = await edgeCache.match(cacheKey);
-      if (cached) {
-        const session = await cached.json();
-        if (session && Number(session.expiresAt) > now) return session;
-      }
-    } catch (_) { /* An unavailable edge cache falls through to authoritative D1. */ }
-  }
   const row = await env.PANTHEON_DB.prepare(`
     SELECT s.discord_id, s.username, s.avatar, s.expires_at, a.role, a.label
     FROM sessions s
@@ -80,21 +58,7 @@ export async function getSession(request, env, waitUntil) {
   if (!row) return null;
   const discordId = String(row.discord_id);
   const isBootstrapAdmin = discordId === String(env.BOOTSTRAP_ADMIN_DISCORD_ID || '').trim();
-  let expiresAt = Number(row.expires_at) || 0;
-  let renewalCookie = '';
-  // Rolling 30-day sessions prevent weekly participants from having to repeat Discord
-  // OAuth each week. Renew only during the last 14 days. A failed renewal never denies
-  // a session that is still valid in D1.
-  if (expiresAt - now <= SESSION_RENEW_WINDOW_MS) {
-    const renewedExpiry = now + SESSION_TTL_MS;
-    try {
-      await env.PANTHEON_DB.prepare('UPDATE sessions SET expires_at = ? WHERE token_hash = ? AND expires_at > ?')
-        .bind(renewedExpiry, tokenHash, now).run();
-      expiresAt = renewedExpiry;
-      renewalCookie = makeSessionCookie(token, SESSION_TTL_SECONDS);
-    } catch (_) { /* Retry renewal on the next request while the existing session remains valid. */ }
-  }
-  const session = {
+  return {
     discordId,
     username: String(row.username || row.label || 'Discord member'),
     label: String(row.label || ''),
@@ -104,17 +68,8 @@ export async function getSession(request, env, waitUntil) {
     // Personal View is Cho by default; the separate UI toggle activates Admin View.
     isBootstrapAdmin,
     personalOwnerName: isBootstrapAdmin ? String(env.BOOTSTRAP_ADMIN_PERSONAL_OWNER_NAME || 'Cho').trim().slice(0, 60) : '',
-    expiresAt,
-    renewalCookie
+    expiresAt: Number(row.expires_at) || 0
   };
-  if (edgeCache) {
-    try {
-      const cacheResponse = new Response(JSON.stringify(session), { headers:{ 'Content-Type':'application/json; charset=utf-8', 'Cache-Control':'public, s-maxage=15' } });
-      const write = edgeCache.put(cacheKey, cacheResponse);
-      if (typeof waitUntil === 'function') waitUntil(write); else await write;
-    } catch (_) { /* Session authorization remains valid if edge caching is unavailable. */ }
-  }
-  return session;
 }
 
 export async function requireAdmin(context) {

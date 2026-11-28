@@ -53,10 +53,6 @@ export async function ensureCharacterStorageSchema(env) {
     `CREATE INDEX IF NOT EXISTS idx_character_activity_week ON character_activity_events(week_key)`,
     `CREATE INDEX IF NOT EXISTS idx_character_activity_character_at ON character_activity_events(character_key, at)`,
     `CREATE INDEX IF NOT EXISTS idx_character_activity_at ON character_activity_events(at)`,
-    `CREATE TABLE IF NOT EXISTS character_weekly_archives (character_key TEXT NOT NULL, week_key TEXT NOT NULL, completion_rate INTEGER NOT NULL DEFAULT 0, state_codes TEXT NOT NULL DEFAULT '', task_order_json TEXT NOT NULL DEFAULT '[]', created_at INTEGER NOT NULL, PRIMARY KEY (character_key, week_key))`,
-    `CREATE INDEX IF NOT EXISTS idx_character_weekly_archives_week ON character_weekly_archives(week_key)`,
-    `CREATE TABLE IF NOT EXISTS tracker_system_reset_state (id INTEGER PRIMARY KEY CHECK (id = 1), daily_boundary INTEGER NOT NULL DEFAULT 0, weekly_boundary INTEGER NOT NULL DEFAULT 0, updated_at INTEGER NOT NULL DEFAULT 0)`,
-    `INSERT OR IGNORE INTO tracker_system_reset_state (id, daily_boundary, weekly_boundary, updated_at) VALUES (1, 0, 0, 0)`,
     `CREATE TABLE IF NOT EXISTS character_activity_meta (id INTEGER PRIMARY KEY CHECK (id = 1), tracking_started_at INTEGER NOT NULL DEFAULT 0)`,
     `CREATE TABLE IF NOT EXISTS tracker_storage_changes (change_type TEXT NOT NULL CHECK (change_type IN ('cell','timing','full','feed')), character_key TEXT NOT NULL DEFAULT '', task_key TEXT NOT NULL DEFAULT '', week_key TEXT NOT NULL DEFAULT '', revision INTEGER NOT NULL, PRIMARY KEY (change_type, character_key, task_key, week_key))`,
     `CREATE INDEX IF NOT EXISTS idx_tracker_storage_changes_type_revision ON tracker_storage_changes(change_type, revision)`,
@@ -67,19 +63,6 @@ export async function ensureCharacterStorageSchema(env) {
     `CREATE TABLE IF NOT EXISTS tracker_legacy_backups (id TEXT PRIMARY KEY, name TEXT NOT NULL DEFAULT '', record_json TEXT NOT NULL, source_updated_at INTEGER NOT NULL DEFAULT 0, backed_up_at INTEGER NOT NULL)`
   ];
   await db.batch(ddl.map(sql => db.prepare(sql)));
-  return true;
-}
-
-
-export async function ensureCharacterResetSchema(env) {
-  const db = env?.PANTHEON_DB;
-  if (!db) throw new Error('The Pantheon D1 binding is unavailable.');
-  await db.batch([
-    db.prepare(`CREATE TABLE IF NOT EXISTS character_weekly_archives (character_key TEXT NOT NULL, week_key TEXT NOT NULL, completion_rate INTEGER NOT NULL DEFAULT 0, state_codes TEXT NOT NULL DEFAULT '', task_order_json TEXT NOT NULL DEFAULT '[]', created_at INTEGER NOT NULL, PRIMARY KEY (character_key, week_key))`),
-    db.prepare(`CREATE INDEX IF NOT EXISTS idx_character_weekly_archives_week ON character_weekly_archives(week_key)`),
-    db.prepare(`CREATE TABLE IF NOT EXISTS tracker_system_reset_state (id INTEGER PRIMARY KEY CHECK (id = 1), daily_boundary INTEGER NOT NULL DEFAULT 0, weekly_boundary INTEGER NOT NULL DEFAULT 0, updated_at INTEGER NOT NULL DEFAULT 0)`),
-    db.prepare(`INSERT OR IGNORE INTO tracker_system_reset_state (id, daily_boundary, weekly_boundary, updated_at) VALUES (1, 0, 0, 0)`)
-  ]);
   return true;
 }
 
@@ -292,44 +275,6 @@ export async function hydrateCharacterProgress(env, record) {
     activityTrackingStartedAt = 0;
     completionEvents.length = 0;
   }
-  // Owner-scoped weekly archive rows may exist from earlier reset processing.
-  // Merge them into the legacy weeklyArchive shape consumed by the existing UI,
-  // preserving any archive already committed in the main record.
-  try {
-    const archiveCutoff = Date.now() - 5 * 7 * 24 * 60 * 60 * 1000;
-    const archiveRows = await env.PANTHEON_DB.prepare(`
-      SELECT o.character_name, a.week_key, a.completion_rate, a.state_codes, a.task_order_json, a.created_at
-      FROM character_weekly_archives a
-      JOIN character_owners o ON o.character_key = a.character_key
-      WHERE CAST(a.week_key AS INTEGER) >= ?
-      ORDER BY CAST(a.week_key AS INTEGER) ASC
-    `).bind(archiveCutoff).all();
-    const archive = obj(record.weeklyArchive);
-    for (const row of archiveRows.results || []) {
-      const characterName = String(row.character_name || '').trim();
-      const weekKey = String(row.week_key || '');
-      if (!characterName || !weekKey) continue;
-      const existing = obj(archive[weekKey]);
-      const rates = { ...obj(existing.rates) };
-      const states = { ...obj(existing.states) };
-      // A previously saved per-member snapshot is authoritative; scheduled rows fill
-      // only missing character entries and never overwrite an existing historical value.
-      if (!Object.prototype.hasOwnProperty.call(rates, characterName)) rates[characterName] = Number(row.completion_rate) || 0;
-      if (!Object.prototype.hasOwnProperty.call(states, characterName)) states[characterName] = String(row.state_codes || '');
-      let taskOrder = [];
-      try { taskOrder = JSON.parse(String(row.task_order_json || '[]')); } catch (_) { taskOrder = []; }
-      archive[weekKey] = {
-        ...existing,
-        createdAt: Math.max(Number(existing.createdAt) || 0, Number(row.created_at) || 0),
-        taskOrder: Array.isArray(existing.taskOrder) && existing.taskOrder.length ? existing.taskOrder : (Array.isArray(taskOrder) ? taskOrder : []),
-        rates,
-        states
-      };
-    }
-    const retained = Object.keys(archive).sort((a,b) => Number(a) - Number(b)).slice(-5);
-    record.weeklyArchive = Object.fromEntries(retained.map(key => [key, archive[key]]));
-  } catch (_) { /* The core Tracker remains readable if the optional archive table is unavailable. */ }
-
   record.cells = cells;
   record.completionTiming = completionTiming;
   record.completionEvents = completionEvents;
