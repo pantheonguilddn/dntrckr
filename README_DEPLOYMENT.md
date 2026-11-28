@@ -1,5 +1,7 @@
-# Pantheon Tools r64 deployment
+# Pantheon Tools — deployment notes
 
-Extract this package into the existing GitHub repository, keep `.git`, replace matching files, then commit and push to the Cloudflare Pages production branch.
+Pantheon Tools deploys through the existing GitHub-connected Cloudflare Pages project.
 
-Verify `/version.json` reports `1.6.9-r64`. No D1 migration, new secrets, companion Worker, or manual Wrangler deployment is required.
+For the current release, follow `Pantheon_Tools_v1.6.9-r65_GITHUB_DEPLOYMENT.md`.
+
+Keep the existing D1 binding, Discord OAuth settings, bootstrap admin configuration, and Cloudflare secrets unchanged. Do not reset the database, clear browser storage, or run manual SQL for this release.

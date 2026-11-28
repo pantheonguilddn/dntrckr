@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Pantheon Tools v1.6.9-r61</title>
+    <title>Pantheon Tools v1.6.9-r65</title>
     <style>
         body {
             font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
@@ -14422,7 +14422,7 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
 
         const LANDING_PREFERENCE_KEY = 'pantheon-tracker-default-landing-v1';
         const LANDING_OPTIONS = ['overview', 'tracker-personal', 'team-builder', 'card-database', 'member-roster', 'salary'];
-        const PANTHEON_TOOLS_VERSION = 'v1.6.9-r63';
+        const PANTHEON_TOOLS_VERSION = 'v1.6.9-r65';
         // Recent patch releases are intentionally silent. Keep the welcome/release modal
         // disabled for this build; profile and weekly-report prompts remain independent.
         const WELCOME_RELEASE_MODAL_ENABLED = false;
@@ -15162,7 +15162,7 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
 
 <script id="pantheon-release-auto-refresh">
 (() => {
-  const CURRENT_BUILD = '1.6.9-r63'; // Keep in sync with PANTHEON_TOOLS_VERSION and /version.json.
+  const CURRENT_BUILD = '1.6.9-r65'; // Keep in sync with PANTHEON_TOOLS_VERSION and /version.json.
   function parseBuildVersion(value) {
     const match = String(value || '').trim().match(/^v?(\d+)\.(\d+)\.(\d+)(?:-r(\d+))?$/i);
     if (!match) return null;
@@ -15177,6 +15177,19 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
     }
     return false;
   }
+  function compareBuilds(a, b) {
+    const left = parseBuildVersion(a), right = parseBuildVersion(b);
+    if (!left || !right) return 0;
+    for (let i = 0; i < 4; i++) {
+      if (left[i] > right[i]) return 1;
+      if (left[i] < right[i]) return -1;
+    }
+    return 0;
+  }
+  // A deployment can briefly serve a new version.json alongside an older cached
+  // HTML shell. The cache-busting reload is attempted once for that build only;
+  // if the edge still serves the old shell, do not enter an infinite reload loop.
+  const requestedReloadBuild = new URL(location.href).searchParams.get('__pt_build') || '';
   let newestBuild = '';
   let checkBusy = false;
   let reloadQueued = false;
@@ -15262,6 +15275,10 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
       const data=await response.json();
       const remote=String(data.build||'').trim();
       if (!remote || !isNewerBuild(remote, CURRENT_BUILD)) return;
+      if (requestedReloadBuild && compareBuilds(remote, requestedReloadBuild) <= 0) {
+        showUpdateNotice('Pantheon '+remote+' is published, but this tab still received an older cached page. Automatic reload paused to prevent a refresh loop. Try one normal refresh shortly.');
+        return;
+      }
       newestBuild=remote;
       reloadQueued=true;
       if (hasUnsentEdits()) {
