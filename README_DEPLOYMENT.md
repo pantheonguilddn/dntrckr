@@ -1,7 +1,7 @@
-# Pantheon Tools — deployment notes
+# Pantheon Tools r68
 
-Pantheon Tools deploys through the existing GitHub-connected Cloudflare Pages project.
+GitHub deployment package for the existing `pantheonguilddn/dntrckr` repository.
 
-For the current release, follow `Pantheon_Tools_v1.6.9-r67_GITHUB_DEPLOYMENT.md`.
+Extract the ZIP into your existing local repository, replace matching package files, keep `.git`, then commit and push to the Cloudflare Pages production branch. See `Pantheon_Tools_v1.6.9-r68_GITHUB_DEPLOYMENT.md` for details.
 
-Keep the existing D1 binding, Discord OAuth settings, bootstrap admin configuration, and Cloudflare secrets unchanged. Do not reset the database, clear browser storage, or run manual SQL for this release.
+No D1 migration, manual SQL, Worker, new secret, OAuth change, or browser-storage reset is required for r68.

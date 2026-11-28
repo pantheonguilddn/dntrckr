@@ -1,9 +1,5 @@
-# Pantheon Tools r67 GitHub package
+# Package Contents — Pantheon Tools r68
 
-Root-level Cloudflare Pages app, Pages Functions, static assets, version manifest, deployment notes, and regression tests.
+This is a root-level Cloudflare Pages package. Copy its contents into the existing `pantheonguilddn/dntrckr` repository; do not delete `.git` or repository-only files.
 
-The release markers are synchronized to `1.6.9-r67` / `v1.6.9-r67`.
-
-The global Events strip is a thin 24px overlay below the measured toolbar (22px on narrow screens). It adds no body padding or reserved space and does not move the workspace. It remains visible across all app pages.
-
-Deploy by replacing corresponding files in the existing GitHub repository and pushing to the Cloudflare Pages production branch. No D1 migration, SQL, Worker, new secret, or browser-storage reset is required.
+Includes the r68 application, existing Pages Functions, schema reference, assets, headers, version manifest, and GitHub deployment/release notes. No database migration or additional service is introduced by r68.

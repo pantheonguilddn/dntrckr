@@ -25,6 +25,10 @@ assert.match(indexSource, /function getMemberTrackedCharacterNames[\s\S]*?linked
 assert.match(cellsSource, /ownerWeeklyArchive/, 'owner archive snapshot is preserved through owner-scoped cell save');
 assert.doesNotMatch(cellsSource, /scheduled Worker normally does this first/, 'client-only release does not require the deferred Worker');
 assert.match(indexSource, /overview-event-notice/, 'persistent Events announcement strip is present');
-assert.match(indexSource, /setInterval\(\(\) => updateOverviewEventNotice\(true\), 7000\)/, 'multiple event announcements rotate');
+assert.match(indexSource, /allMessages\.join\('  \|  '\)/, 'all event announcements display together with separators');
+assert.doesNotMatch(indexSource, /overviewEventRotationTimer|overviewEventRotationIndex|updateOverviewEventNotice\(true\)/, 'event announcements do not rotate');
+assert.match(indexSource, /--pantheon-event-left/, 'event strip is offset after the member sidebar');
+assert.match(indexSource, /workspaceRect\?\.width \? workspaceRect\.left/, 'banner aligns to the true workspace start');
+assert.match(indexSource, /pantheon-r68-event-banner-sidebar-offset/, 'sidebar offset is measured dynamically');
 assert.doesNotMatch(indexSource, /PANTHEON_TOOLS_VERSION = 'v1\.6\.9-r62'/, 'release marker advanced from r62');
 console.log('Weekly reset client regression tests passed');

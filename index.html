@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Pantheon Tools v1.6.9-r67</title>
+    <title>Pantheon Tools v1.6.9-r68</title>
     <style>
         body {
             font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
@@ -3922,7 +3922,7 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
 
 
 
-<style id="pantheon-r67-compact-global-event-banner">
+<style id="pantheon-r68-sidebar-aligned-static-events-banner">
   :root { --pantheon-toolbar-height: 72px; }
   /* Overlay the strip in the existing narrow top padding below the fixed toolbar.
      Deliberately do not add body padding, margins, or a reserved spacer: the workspace
@@ -3964,11 +3964,23 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
   #overview-event-notice .guild-event-announcement-label {
     font-size: .53rem !important;
     letter-spacing: .09em !important;
+    flex: 0 0 auto !important;
   }
   #overview-event-notice .guild-event-announcement-message {
     min-width: 0 !important;
+    flex: 1 1 auto !important;
     font-size: .63rem !important;
     line-height: 1.1 !important;
+    white-space: nowrap !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+  }
+  @media (min-width: 1200px) {
+    #overview-event-notice.guild-event-announcement {
+      left: var(--pantheon-event-left, 334px) !important;
+      right: 0 !important;
+      width: auto !important;
+    }
   }
   @media (max-width: 760px) {
     #overview-event-notice.guild-event-announcement {
@@ -9993,9 +10005,6 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
         }
 
         let overviewEventCountdownTimer = null;
-        let overviewEventRotationTimer = null;
-        let overviewEventRotationIndex = 0;
-        let overviewEventMessageSignature = '';
         function formatEventTimeRemaining(milliseconds) {
             const totalMinutes = Math.max(0, Math.ceil(milliseconds / 60000));
             if (totalMinutes <= 0) return 'ending now';
@@ -10018,7 +10027,6 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
             definitions.forEach(item => {
                 const window = getRateUpWindow(item.event, now);
                 if (window.status !== 'active' && window.status !== 'upcoming') return;
-                if (window.status === 'upcoming' && (window.start - now) > 7 * 24 * 60 * 60 * 1000) return;
                 if (window.status === 'active' && !(window.end > now)) return;
                 const active = window.status === 'active';
                 const countdown = active ? `ends in ${formatEventTimeRemaining(window.end - now)}` : `starts in ${formatEventTimeRemaining(window.start - now)}`;
@@ -10035,32 +10043,27 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
             candidates.sort((a,b)=>a.sort-b.sort || a.start-b.start || a.message.localeCompare(b.message));
             return candidates.length ? candidates : [{ key:'default-guild-notice', label:'GUILD NOTICE', status:'empty', message:'No live guild events right now. New schedules and announcements will appear here.' }];
         }
-        function updateOverviewEventNotice(rotate = false) {
+        function updateOverviewEventNotice() {
             const el = document.getElementById('overview-event-notice');
             if (!el) return;
             const label = el.querySelector('#overview-event-notice-label');
             const message = el.querySelector('#overview-event-notice-message');
             if (!label || !message) return;
             const items = buildOverviewEventMessages(Date.now());
-            const signature = items.map(item=>item.key).join('|');
-            if (signature !== overviewEventMessageSignature) {
-                overviewEventMessageSignature = signature;
-                overviewEventRotationIndex = 0;
-            } else if (rotate && items.length > 1) {
-                overviewEventRotationIndex = (overviewEventRotationIndex + 1) % items.length;
-            }
-            const current = items[overviewEventRotationIndex % items.length];
-            label.textContent = current.label;
-            message.textContent = current.message;
-            el.setAttribute('aria-label', `${current.label}: ${current.message}`);
-            el.classList.toggle('is-event-live', current.status === 'active');
-            el.classList.toggle('is-upcoming', current.status === 'upcoming');
-            el.classList.toggle('is-empty', current.status === 'empty');
-            // The banner stays visible even when there is no live event.
-            if (!overviewEventCountdownTimer) overviewEventCountdownTimer = window.setInterval(() => updateOverviewEventNotice(false), 30000);
-            if (!overviewEventRotationTimer) overviewEventRotationTimer = window.setInterval(() => updateOverviewEventNotice(true), 7000);
+            const allMessages = items.map(item => `${item.label}: ${item.message}`);
+            label.textContent = 'EVENTS';
+            message.textContent = allMessages.join('  |  ');
+            message.title = allMessages.join(' | ');
+            el.setAttribute('aria-label', `Guild events: ${allMessages.join(' | ')}`);
+            const hasLive = items.some(item => item.status === 'active');
+            const hasUpcoming = items.some(item => item.status === 'upcoming');
+            el.classList.toggle('is-event-live', hasLive);
+            el.classList.toggle('is-upcoming', !hasLive && hasUpcoming);
+            el.classList.toggle('is-empty', items.length === 1 && items[0].status === 'empty');
+            // Refresh countdown text only; the announcements remain together in one static line.
+            if (!overviewEventCountdownTimer) overviewEventCountdownTimer = window.setInterval(updateOverviewEventNotice, 30000);
         }
-        // The strip is global, not part of the Overview panel; initialize it before page selection.
+        // Show all active and near-term announcements together, separated by vertical bars.
         updateOverviewEventNotice();
 
         function updateOverviewProfile(user) {
@@ -14483,7 +14486,7 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
 
         const LANDING_PREFERENCE_KEY = 'pantheon-tracker-default-landing-v1';
         const LANDING_OPTIONS = ['overview', 'tracker-personal', 'team-builder', 'card-database', 'member-roster', 'salary'];
-        const PANTHEON_TOOLS_VERSION = 'v1.6.9-r67';
+        const PANTHEON_TOOLS_VERSION = 'v1.6.9-r68';
         // Recent patch releases are intentionally silent. Keep the welcome/release modal
         // disabled for this build; profile and weekly-report prompts remain independent.
         const WELCOME_RELEASE_MODAL_ENABLED = false;
@@ -15223,7 +15226,7 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
 
 <script id="pantheon-release-auto-refresh">
 (() => {
-  const CURRENT_BUILD = '1.6.9-r67'; // Keep in sync with PANTHEON_TOOLS_VERSION and /version.json.
+  const CURRENT_BUILD = '1.6.9-r68'; // Keep in sync with PANTHEON_TOOLS_VERSION and /version.json.
   function parseBuildVersion(value) {
     const match = String(value || '').trim().match(/^v?(\d+)\.(\d+)\.(\d+)(?:-r(\d+))?$/i);
     if (!match) return null;
@@ -16734,7 +16737,7 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
 </script>
 
 
-<script id="pantheon-r67-event-banner-toolbar-measure">
+<script id="pantheon-r68-event-banner-layout-measure">
 (() => {
   'use strict';
   const root = document.documentElement;
@@ -16765,6 +16768,46 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
   if (document.fonts && document.fonts.ready && typeof document.fonts.ready.then === 'function') {
     document.fonts.ready.then(scheduleMeasure).catch(() => {});
   }
+})();
+</script>
+<script id="pantheon-r68-event-banner-sidebar-offset">
+(() => {
+  'use strict';
+  const root = document.documentElement;
+  const pane = document.getElementById('online-presence-pane');
+  const workspace = document.getElementById('pantheon-r20-workspace');
+  const shell = document.getElementById('pantheon-r20-shell');
+  if (!root) return;
+  let frame = 0;
+  const measureSidebar = () => {
+    frame = 0;
+    const desktopLayout = window.matchMedia('(min-width: 1200px)').matches;
+    // The real content column is the most reliable anchor: it starts after both
+    // the navigation rail and the member-presence sidebar, expanded or collapsed.
+    const workspaceRect = workspace?.getBoundingClientRect();
+    const paneRect = pane?.getBoundingClientRect();
+    const left = desktopLayout
+      ? Math.max(0, Math.round(workspaceRect?.width ? workspaceRect.left : (paneRect?.width ? paneRect.right : 0)))
+      : 0;
+    root.style.setProperty('--pantheon-event-left', `${left}px`);
+  };
+  const schedule = () => {
+    if (frame) return;
+    frame = window.requestAnimationFrame(measureSidebar);
+  };
+  schedule();
+  if (typeof ResizeObserver === 'function') {
+    const observer = new ResizeObserver(schedule);
+    if (pane) observer.observe(pane);
+    if (workspace) observer.observe(workspace);
+    if (shell) observer.observe(shell);
+  }
+  const mutationObserver = new MutationObserver(schedule);
+  if (pane) mutationObserver.observe(pane, { attributes: true, attributeFilter: ['class', 'hidden', 'style'] });
+  if (shell) mutationObserver.observe(shell, { attributes: true, attributeFilter: ['class', 'style'] });
+  mutationObserver.observe(document.body, { attributes: true, attributeFilter: ['class'] });
+  window.addEventListener('resize', schedule, { passive: true });
+  window.addEventListener('orientationchange', schedule, { passive: true });
 })();
 </script>
 </body>
