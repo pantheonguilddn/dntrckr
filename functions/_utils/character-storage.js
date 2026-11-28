@@ -10,61 +10,101 @@ export function taskKey(value) {
   return String(value || '').normalize('NFKC').trim().toLocaleLowerCase();
 }
 
-let characterActivitySchemaPromise = null;
-export async function getCharacterActivityTrackingStartedAt(env) {
+let characterStorageSchemaPromise = null;
+let characterResetSchemaPromise = null;
+
+// This is a read-only hot-path helper. Schema/table creation belongs to the one-time
+// administrator provisioning path below, never to status, changes, or checkbox saves.
+export async function getCharacterActivityTrackingStartedAt(env, waitUntil) {
   const db = env?.PANTHEON_DB;
   if (!db) throw new Error('The Pantheon D1 binding is unavailable.');
-  if (!characterActivitySchemaPromise) {
-    characterActivitySchemaPromise = (async () => {
-      await db.batch([
-        db.prepare(`CREATE TABLE IF NOT EXISTS character_activity_events (character_key TEXT NOT NULL, week_key TEXT NOT NULL, task_key TEXT NOT NULL, task_name TEXT NOT NULL DEFAULT '', at INTEGER NOT NULL, owner_key TEXT NOT NULL DEFAULT '', PRIMARY KEY (character_key, week_key, task_key, at))`),
-        db.prepare(`CREATE INDEX IF NOT EXISTS idx_character_activity_week ON character_activity_events(week_key)`),
-        db.prepare(`CREATE INDEX IF NOT EXISTS idx_character_activity_character_at ON character_activity_events(character_key, at)`),
-        db.prepare(`CREATE INDEX IF NOT EXISTS idx_character_activity_at ON character_activity_events(at)`),
-        db.prepare(`CREATE TABLE IF NOT EXISTS character_activity_meta (id INTEGER PRIMARY KEY CHECK (id = 1), tracking_started_at INTEGER NOT NULL DEFAULT 0)`),
-        db.prepare(`INSERT OR IGNORE INTO character_activity_meta (id, tracking_started_at) VALUES (1, ?)`).bind(Date.now())
-      ]);
-      const row = await db.prepare('SELECT tracking_started_at FROM character_activity_meta WHERE id = 1 LIMIT 1').first();
-      return Number(row?.tracking_started_at) || Date.now();
-    })().catch(error => { characterActivitySchemaPromise = null; throw error; });
+  const edgeCache = globalThis.caches?.default;
+  const cacheKey = new Request('https://pantheon-internal.invalid/__pantheon-cache/activity-tracking-started/v1');
+  if (edgeCache) {
+    try {
+      const cached = await edgeCache.match(cacheKey);
+      if (cached) return Number((await cached.json())?.trackingStartedAt) || 0;
+    } catch (_) { /* Fall through to D1 if Cache API is unavailable. */ }
   }
-  return await characterActivitySchemaPromise;
+  const row = await db.prepare('SELECT tracking_started_at FROM character_activity_meta WHERE id = 1 LIMIT 1').first();
+  const trackingStartedAt = Number(row?.tracking_started_at) || 0;
+  // Do not cache a missing/zero marker; the administrator's one-time provisioning may
+  // still be in progress and the next request should be able to observe it immediately.
+  if (trackingStartedAt && edgeCache) {
+    try {
+      const response = new Response(JSON.stringify({ trackingStartedAt }), {
+        headers:{ 'Content-Type':'application/json; charset=utf-8', 'Cache-Control':'public, s-maxage=300' }
+      });
+      const write = edgeCache.put(cacheKey, response);
+      if (typeof waitUntil === 'function') waitUntil(write); else await write;
+    } catch (_) { /* The authoritative D1 value is already available. */ }
+  }
+  return trackingStartedAt;
 }
 
-
-// Provision the additive player-storage tables automatically on the first authenticated
-// administrator startup. This keeps deployment to one Pages ZIP: no separate D1 console
-// step is required. Every statement is idempotent and leaves the existing Tracker untouched.
+// Additive schema upgrade from the r58 data model. The schema_version marker makes
+// the DDL a one-time upgrade rather than a batch of CREATE/DROP statements on every
+// Worker isolate start. Existing r58 indexes are retained; no index is dropped or rebuilt.
 export async function ensureCharacterStorageSchema(env) {
   const db = env?.PANTHEON_DB;
   if (!db) throw new Error('The Pantheon D1 binding is unavailable.');
-  const ddl = [
-    `CREATE TABLE IF NOT EXISTS character_owners (character_key TEXT PRIMARY KEY, character_name TEXT NOT NULL, member_id TEXT NOT NULL DEFAULT '', owner_name TEXT NOT NULL DEFAULT '', owner_discord_id TEXT NOT NULL DEFAULT '', tracker_enabled INTEGER NOT NULL DEFAULT 0 CHECK (tracker_enabled IN (0,1)), active INTEGER NOT NULL DEFAULT 1 CHECK (active IN (0,1)), updated_at INTEGER NOT NULL DEFAULT 0)`,
-    `CREATE INDEX IF NOT EXISTS idx_character_owners_discord ON character_owners(owner_discord_id, active)`,
-    `CREATE INDEX IF NOT EXISTS idx_character_owners_member ON character_owners(member_id, active)`,
-    `CREATE TABLE IF NOT EXISTS tracker_task_definitions (task_key TEXT PRIMARY KEY, task_name TEXT NOT NULL, active INTEGER NOT NULL DEFAULT 1 CHECK (active IN (0,1)), updated_at INTEGER NOT NULL DEFAULT 0)`,
-    `CREATE TABLE IF NOT EXISTS character_task_cells (character_key TEXT NOT NULL, task_key TEXT NOT NULL, task_name TEXT NOT NULL DEFAULT '', state TEXT NOT NULL CHECK (state IN ('open','done','excluded','marked','reset')), note TEXT NOT NULL DEFAULT '', updated_at INTEGER NOT NULL, device_id TEXT NOT NULL DEFAULT '', PRIMARY KEY (character_key, task_key))`,
-    `CREATE INDEX IF NOT EXISTS idx_character_task_cells_updated ON character_task_cells(updated_at DESC)`,
-    `CREATE TABLE IF NOT EXISTS character_completion_timing (character_key TEXT NOT NULL, week_key TEXT NOT NULL, task_key TEXT NOT NULL, task_name TEXT NOT NULL DEFAULT '', state TEXT NOT NULL CHECK (state IN ('open','done')), at INTEGER NOT NULL, owner_key TEXT NOT NULL DEFAULT '', PRIMARY KEY (character_key, week_key, task_key))`,
-    `CREATE INDEX IF NOT EXISTS idx_character_timing_week ON character_completion_timing(week_key)`,
-    `CREATE INDEX IF NOT EXISTS idx_character_timing_character_at ON character_completion_timing(character_key, at)`,
-    `CREATE INDEX IF NOT EXISTS idx_character_timing_at ON character_completion_timing(at)`,
-    `CREATE TABLE IF NOT EXISTS character_activity_events (character_key TEXT NOT NULL, week_key TEXT NOT NULL, task_key TEXT NOT NULL, task_name TEXT NOT NULL DEFAULT '', at INTEGER NOT NULL, owner_key TEXT NOT NULL DEFAULT '', PRIMARY KEY (character_key, week_key, task_key, at))`,
-    `CREATE INDEX IF NOT EXISTS idx_character_activity_week ON character_activity_events(week_key)`,
-    `CREATE INDEX IF NOT EXISTS idx_character_activity_character_at ON character_activity_events(character_key, at)`,
-    `CREATE INDEX IF NOT EXISTS idx_character_activity_at ON character_activity_events(at)`,
-    `CREATE TABLE IF NOT EXISTS character_activity_meta (id INTEGER PRIMARY KEY CHECK (id = 1), tracking_started_at INTEGER NOT NULL DEFAULT 0)`,
-    `CREATE TABLE IF NOT EXISTS tracker_storage_changes (change_type TEXT NOT NULL CHECK (change_type IN ('cell','timing','full','feed')), character_key TEXT NOT NULL DEFAULT '', task_key TEXT NOT NULL DEFAULT '', week_key TEXT NOT NULL DEFAULT '', revision INTEGER NOT NULL, PRIMARY KEY (change_type, character_key, task_key, week_key))`,
-    `CREATE INDEX IF NOT EXISTS idx_tracker_storage_changes_type_revision ON tracker_storage_changes(change_type, revision)`,
-    `CREATE TABLE IF NOT EXISTS tracker_storage_meta (id INTEGER PRIMARY KEY CHECK (id = 1), migration_complete INTEGER NOT NULL DEFAULT 0 CHECK (migration_complete IN (0,1)), migration_in_progress INTEGER NOT NULL DEFAULT 0 CHECK (migration_in_progress IN (0,1)), migration_lock_until INTEGER NOT NULL DEFAULT 0, migration_lock_token TEXT NOT NULL DEFAULT '', schema_version INTEGER NOT NULL DEFAULT 1, revision INTEGER NOT NULL DEFAULT 0, updated_at INTEGER NOT NULL DEFAULT 0, migration_at INTEGER NOT NULL DEFAULT 0, directory_signature TEXT NOT NULL DEFAULT '', analytics_tracking_enabled INTEGER NOT NULL DEFAULT 0 CHECK (analytics_tracking_enabled IN (0,1)), analytics_history_cleared_at INTEGER NOT NULL DEFAULT 0)`,
-    `INSERT OR IGNORE INTO tracker_storage_meta (id, migration_complete, migration_in_progress, migration_lock_until, schema_version, revision, updated_at, migration_at) VALUES (1,0,0,0,1,0,0,0)`,
-    `INSERT OR IGNORE INTO tracker_storage_changes (change_type, character_key, task_key, week_key, revision) SELECT 'full', '', '', '', revision FROM tracker_storage_meta WHERE id = 1`,
-    `INSERT OR IGNORE INTO tracker_storage_changes (change_type, character_key, task_key, week_key, revision) SELECT 'feed', '', '', '', revision FROM tracker_storage_meta WHERE id = 1`,
-    `CREATE TABLE IF NOT EXISTS tracker_legacy_backups (id TEXT PRIMARY KEY, name TEXT NOT NULL DEFAULT '', record_json TEXT NOT NULL, source_updated_at INTEGER NOT NULL DEFAULT 0, backed_up_at INTEGER NOT NULL)`
-  ];
-  await db.batch(ddl.map(sql => db.prepare(sql)));
-  return true;
+  if (!characterStorageSchemaPromise) {
+    characterStorageSchemaPromise = (async () => {
+      let marker = null;
+      try {
+        marker = await db.prepare('SELECT schema_version FROM tracker_storage_meta WHERE id = 1 LIMIT 1').first();
+      } catch (_) { /* Fresh/legacy database: create the additive storage schema below. */ }
+      if (Number(marker?.schema_version) >= 2) return true;
+
+      const ddl = [
+        `CREATE TABLE IF NOT EXISTS character_owners (character_key TEXT PRIMARY KEY, character_name TEXT NOT NULL, member_id TEXT NOT NULL DEFAULT '', owner_name TEXT NOT NULL DEFAULT '', owner_discord_id TEXT NOT NULL DEFAULT '', tracker_enabled INTEGER NOT NULL DEFAULT 0 CHECK (tracker_enabled IN (0,1)), active INTEGER NOT NULL DEFAULT 1 CHECK (active IN (0,1)), updated_at INTEGER NOT NULL DEFAULT 0)`,
+        `CREATE INDEX IF NOT EXISTS idx_character_owners_discord ON character_owners(owner_discord_id, active)`,
+        `CREATE INDEX IF NOT EXISTS idx_character_owners_member ON character_owners(member_id, active)`,
+        `CREATE TABLE IF NOT EXISTS tracker_task_definitions (task_key TEXT PRIMARY KEY, task_name TEXT NOT NULL, active INTEGER NOT NULL DEFAULT 1 CHECK (active IN (0,1)), updated_at INTEGER NOT NULL DEFAULT 0)`,
+        `CREATE TABLE IF NOT EXISTS character_task_cells (character_key TEXT NOT NULL, task_key TEXT NOT NULL, task_name TEXT NOT NULL DEFAULT '', state TEXT NOT NULL CHECK (state IN ('open','done','excluded','marked','reset')), note TEXT NOT NULL DEFAULT '', updated_at INTEGER NOT NULL, device_id TEXT NOT NULL DEFAULT '', PRIMARY KEY (character_key, task_key))`,
+        `CREATE INDEX IF NOT EXISTS idx_character_task_cells_updated ON character_task_cells(updated_at DESC)`,
+        `CREATE TABLE IF NOT EXISTS character_completion_timing (character_key TEXT NOT NULL, week_key TEXT NOT NULL, task_key TEXT NOT NULL, task_name TEXT NOT NULL DEFAULT '', state TEXT NOT NULL CHECK (state IN ('open','done')), at INTEGER NOT NULL, owner_key TEXT NOT NULL DEFAULT '', PRIMARY KEY (character_key, week_key, task_key))`,
+        `CREATE INDEX IF NOT EXISTS idx_character_timing_week ON character_completion_timing(week_key)`,
+        `CREATE INDEX IF NOT EXISTS idx_character_timing_character_at ON character_completion_timing(character_key, at)`,
+        `CREATE INDEX IF NOT EXISTS idx_character_timing_at ON character_completion_timing(at)`,
+        `CREATE TABLE IF NOT EXISTS character_activity_events (character_key TEXT NOT NULL, week_key TEXT NOT NULL, task_key TEXT NOT NULL, task_name TEXT NOT NULL DEFAULT '', at INTEGER NOT NULL, owner_key TEXT NOT NULL DEFAULT '', PRIMARY KEY (character_key, week_key, task_key, at))`,
+        `CREATE INDEX IF NOT EXISTS idx_character_activity_week ON character_activity_events(week_key)`,
+        `CREATE INDEX IF NOT EXISTS idx_character_activity_character_at ON character_activity_events(character_key, at)`,
+        `CREATE INDEX IF NOT EXISTS idx_character_activity_at ON character_activity_events(at)`,
+        `CREATE TABLE IF NOT EXISTS character_weekly_archives (character_key TEXT NOT NULL, week_key TEXT NOT NULL, completion_rate INTEGER NOT NULL DEFAULT 0, state_codes TEXT NOT NULL DEFAULT '', task_order_json TEXT NOT NULL DEFAULT '[]', created_at INTEGER NOT NULL, PRIMARY KEY (character_key, week_key))`,
+        `CREATE INDEX IF NOT EXISTS idx_character_weekly_archives_week ON character_weekly_archives(week_key)`,
+        `CREATE TABLE IF NOT EXISTS tracker_system_reset_state (id INTEGER PRIMARY KEY CHECK (id = 1), daily_boundary INTEGER NOT NULL DEFAULT 0, weekly_boundary INTEGER NOT NULL DEFAULT 0, updated_at INTEGER NOT NULL DEFAULT 0)`,
+        `INSERT OR IGNORE INTO tracker_system_reset_state (id, daily_boundary, weekly_boundary, updated_at) VALUES (1, 0, 0, 0)`,
+        `CREATE TABLE IF NOT EXISTS character_activity_meta (id INTEGER PRIMARY KEY CHECK (id = 1), tracking_started_at INTEGER NOT NULL DEFAULT 0)`,
+        `INSERT OR IGNORE INTO character_activity_meta (id, tracking_started_at) VALUES (1, CAST(strftime('%s','now') AS INTEGER) * 1000)`,
+        `CREATE TABLE IF NOT EXISTS tracker_storage_changes (change_type TEXT NOT NULL CHECK (change_type IN ('cell','timing','full','feed')), character_key TEXT NOT NULL DEFAULT '', task_key TEXT NOT NULL DEFAULT '', week_key TEXT NOT NULL DEFAULT '', revision INTEGER NOT NULL, PRIMARY KEY (change_type, character_key, task_key, week_key))`,
+        `CREATE INDEX IF NOT EXISTS idx_tracker_storage_changes_type_revision ON tracker_storage_changes(change_type, revision)`,
+        `CREATE TABLE IF NOT EXISTS tracker_storage_meta (id INTEGER PRIMARY KEY CHECK (id = 1), migration_complete INTEGER NOT NULL DEFAULT 0 CHECK (migration_complete IN (0,1)), migration_in_progress INTEGER NOT NULL DEFAULT 0 CHECK (migration_in_progress IN (0,1)), migration_lock_until INTEGER NOT NULL DEFAULT 0, migration_lock_token TEXT NOT NULL DEFAULT '', schema_version INTEGER NOT NULL DEFAULT 1, revision INTEGER NOT NULL DEFAULT 0, updated_at INTEGER NOT NULL DEFAULT 0, migration_at INTEGER NOT NULL DEFAULT 0, directory_signature TEXT NOT NULL DEFAULT '', analytics_tracking_enabled INTEGER NOT NULL DEFAULT 0 CHECK (analytics_tracking_enabled IN (0,1)), analytics_history_cleared_at INTEGER NOT NULL DEFAULT 0)`,
+        `INSERT OR IGNORE INTO tracker_storage_meta (id, migration_complete, migration_in_progress, migration_lock_until, schema_version, revision, updated_at, migration_at) VALUES (1,0,0,0,1,0,0,0)`,
+        `INSERT OR IGNORE INTO tracker_storage_changes (change_type, character_key, task_key, week_key, revision) SELECT 'full', '', '', '', revision FROM tracker_storage_meta WHERE id = 1`,
+        `INSERT OR IGNORE INTO tracker_storage_changes (change_type, character_key, task_key, week_key, revision) SELECT 'feed', '', '', '', revision FROM tracker_storage_meta WHERE id = 1`,
+        `CREATE TABLE IF NOT EXISTS tracker_legacy_backups (id TEXT PRIMARY KEY, name TEXT NOT NULL DEFAULT '', record_json TEXT NOT NULL, source_updated_at INTEGER NOT NULL DEFAULT 0, backed_up_at INTEGER NOT NULL)`
+      ];
+      await db.batch(ddl.map(sql => db.prepare(sql)));
+      await db.prepare('UPDATE tracker_storage_meta SET schema_version = 2 WHERE id = 1 AND schema_version < 2').run();
+      return true;
+    })().catch(error => { characterStorageSchemaPromise = null; throw error; });
+  }
+  return await characterStorageSchemaPromise;
 }
+
+// Reset tables are included in schema version 2 above. Keep this compatibility
+// helper for the first cell request after an interrupted/legacy upgrade.
+export async function ensureCharacterResetSchema(env) {
+  if (!characterResetSchemaPromise) {
+    characterResetSchemaPromise = ensureCharacterStorageSchema(env).catch(error => {
+      characterResetSchemaPromise = null;
+      throw error;
+    });
+  }
+  return await characterResetSchemaPromise;
+}
+
 
 export async function getCharacterStorageState(env) {
   return await env.PANTHEON_DB.prepare(
@@ -275,6 +315,44 @@ export async function hydrateCharacterProgress(env, record) {
     activityTrackingStartedAt = 0;
     completionEvents.length = 0;
   }
+  // Owner-scoped weekly archive rows may exist from earlier reset processing.
+  // Merge them into the legacy weeklyArchive shape consumed by the existing UI,
+  // preserving any archive already committed in the main record.
+  try {
+    const archiveCutoff = Date.now() - 5 * 7 * 24 * 60 * 60 * 1000;
+    const archiveRows = await env.PANTHEON_DB.prepare(`
+      SELECT o.character_name, a.week_key, a.completion_rate, a.state_codes, a.task_order_json, a.created_at
+      FROM character_weekly_archives a
+      JOIN character_owners o ON o.character_key = a.character_key
+      WHERE a.week_key >= ?
+      ORDER BY a.week_key ASC
+    `).bind(String(archiveCutoff)).all();
+    const archive = obj(record.weeklyArchive);
+    for (const row of archiveRows.results || []) {
+      const characterName = String(row.character_name || '').trim();
+      const weekKey = String(row.week_key || '');
+      if (!characterName || !weekKey) continue;
+      const existing = obj(archive[weekKey]);
+      const rates = { ...obj(existing.rates) };
+      const states = { ...obj(existing.states) };
+      // A previously saved per-member snapshot is authoritative; scheduled rows fill
+      // only missing character entries and never overwrite an existing historical value.
+      if (!Object.prototype.hasOwnProperty.call(rates, characterName)) rates[characterName] = Number(row.completion_rate) || 0;
+      if (!Object.prototype.hasOwnProperty.call(states, characterName)) states[characterName] = String(row.state_codes || '');
+      let taskOrder = [];
+      try { taskOrder = JSON.parse(String(row.task_order_json || '[]')); } catch (_) { taskOrder = []; }
+      archive[weekKey] = {
+        ...existing,
+        createdAt: Math.max(Number(existing.createdAt) || 0, Number(row.created_at) || 0),
+        taskOrder: Array.isArray(existing.taskOrder) && existing.taskOrder.length ? existing.taskOrder : (Array.isArray(taskOrder) ? taskOrder : []),
+        rates,
+        states
+      };
+    }
+    const retained = Object.keys(archive).sort((a,b) => Number(a) - Number(b)).slice(-5);
+    record.weeklyArchive = Object.fromEntries(retained.map(key => [key, archive[key]]));
+  } catch (_) { /* The core Tracker remains readable if the optional archive table is unavailable. */ }
+
   record.cells = cells;
   record.completionTiming = completionTiming;
   record.completionEvents = completionEvents;

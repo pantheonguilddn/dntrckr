@@ -366,13 +366,18 @@ function sameMemberIdSet(left, right) {
 export async function onRequestGet(context) {
   const { params, env } = context;
   const requestedId = String(params.id || '');
-  const denied = await denyNonAdminRevisionJournalAccess(context, requestedId);
-  if (denied) return denied;
-  const row = await getRecord(env, requestedId);
+  const isCanonicalMain = requestedId === MAIN_ID;
+  if (!isCanonicalMain) {
+    const denied = await denyNonAdminRevisionJournalAccess(context, requestedId);
+    if (denied) return denied;
+  }
+  const row = isCanonicalMain
+    ? await env.PANTHEON_DB.prepare('SELECT id, name, record_json, created_at, updated_at FROM data_records WHERE id = ? LIMIT 1').bind(MAIN_ID).first()
+    : await getRecord(env, requestedId);
   if (!row) return jsonResponse({ message: 'Record not found.' }, 404);
   try {
     const packed = JSON.parse(row.record_json);
-    const resolvedId = await resolveRecordId(env, requestedId);
+    const resolvedId = isCanonicalMain ? MAIN_ID : await resolveRecordId(env, requestedId);
     let decoded = decodePantheonCompactRecord(packed);
     if (resolvedId === MAIN_ID) decoded = await hydrateCharacterProgress(env, decoded);
     const session = context.data?.session;
@@ -386,9 +391,12 @@ export async function onRequestGet(context) {
 export async function onRequestPut(context) {
   const { params, request, env } = context;
   const requestedId = String(params.id || '');
-  const targetId = await resolveRecordId(env, requestedId);
-  const denied = await denyNonAdminRevisionJournalAccess(context, requestedId);
-  if (denied) return denied;
+  const isCanonicalMain = requestedId === MAIN_ID;
+  const targetId = isCanonicalMain ? MAIN_ID : await resolveRecordId(env, requestedId);
+  if (!isCanonicalMain) {
+    const denied = await denyNonAdminRevisionJournalAccess(context, requestedId);
+    if (denied) return denied;
+  }
   if (targetId === MAIN_ID && await isCharacterStorageMigrationBusy(env)) {
     return jsonResponse({ code:'CHARACTER_STORAGE_MIGRATION_BUSY', retryable:true, message:'Player storage migration is copying a consistent Tracker snapshot. Your edit is retained; retry after the migration finishes.' }, 503);
   }

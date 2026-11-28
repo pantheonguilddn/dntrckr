@@ -30,13 +30,21 @@ function redactLedgerRecord(decoded) {
 export async function onRequestGet(context) {
   const { params, env } = context;
   const requestedId = String(params.id || '');
-  const denied = await denyNonAdminRevisionJournalAccess(context, requestedId);
-  if (denied) return denied;
-  const row = await getRecord(env, requestedId);
+  const isCanonicalMain = requestedId === MAIN_ID;
+  // The canonical main Tracker can never be the separate revision journal. Skip
+  // the journal guard (which otherwise rereads and decodes the main record) and
+  // both alias lookups on the hottest full-snapshot route.
+  if (!isCanonicalMain) {
+    const denied = await denyNonAdminRevisionJournalAccess(context, requestedId);
+    if (denied) return denied;
+  }
+  const row = isCanonicalMain
+    ? await env.PANTHEON_DB.prepare('SELECT id, name, record_json, created_at, updated_at FROM data_records WHERE id = ? LIMIT 1').bind(MAIN_ID).first()
+    : await getRecord(env, requestedId);
   if (!row) return jsonResponse({ message: 'Record not found.' }, 404);
   try {
     const packed = JSON.parse(row.record_json);
-    const resolvedId = await resolveRecordId(env, requestedId);
+    const resolvedId = isCanonicalMain ? MAIN_ID : await resolveRecordId(env, requestedId);
     let decoded = decodePantheonCompactRecord(packed);
     if (resolvedId === MAIN_ID) decoded = await hydrateCharacterProgress(env, decoded);
     const characterStorageUpdatedAt = Number(decoded?.__pantheonCharacterStorageUpdatedAt) || 0;

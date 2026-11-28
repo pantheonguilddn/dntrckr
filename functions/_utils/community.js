@@ -1,16 +1,51 @@
-import { getRecord } from './auth.js';
 import { decodePantheonCompactRecord } from './compact.js';
 
 const obj = value => value && typeof value === 'object' && !Array.isArray(value) ? value : {};
 const arr = value => Array.isArray(value) ? value : [];
 
+const COMMUNITY_DIRECTORY_CACHE_KEY = new Request('https://pantheon-cache.internal/community-directory-v1');
+
 export async function loadCommunityDirectory(env) {
-  const row = await getRecord(env, 'pantheon-main');
+  // Presence, Forum, Messages and Profiles all need the same shared roster. Cache
+  // only the small fields those endpoints consume; never put private cells, notes,
+  // forum content, or message history in this shared cache. Cache API entries are
+  // local to a Cloudflare data centre and expire quickly so admin roster edits become
+  // visible without waiting for a full session or page reload.
+  const edgeCache = globalThis.caches?.default;
+  if (edgeCache) {
+    try {
+      const cached = await edgeCache.match(COMMUNITY_DIRECTORY_CACHE_KEY);
+      if (cached) {
+        const payload = await cached.json();
+        if (payload && Array.isArray(payload.members) && payload.record && typeof payload.record === 'object') return payload;
+      }
+    } catch (_) { /* A cache failure falls through to the authoritative D1 row. */ }
+  }
+
+  const row = await env.PANTHEON_DB.prepare('SELECT record_json FROM data_records WHERE id = ? LIMIT 1').bind('pantheon-main').first();
   if (!row?.record_json) return { record: null, members: [] };
-  let record;
-  try { record = decodePantheonCompactRecord(JSON.parse(row.record_json)); }
+  let decoded;
+  try { decoded = decodePantheonCompactRecord(JSON.parse(row.record_json)); }
   catch (_) { throw new Error('The shared Pantheon member directory could not be read.'); }
-  return { record: obj(record), members: arr(record?.settings?.memberDirectory) };
+  const settings = obj(decoded?.settings);
+  const members = arr(settings.memberDirectory);
+  // Member profile calculation only needs weekly category/task definitions and
+  // loot weights. Return a compact projection rather than caching the full Tracker.
+  const record = { settings: {
+    memberDirectory: members,
+    categories: arr(settings.categories),
+    extraDungeonTasks: arr(settings.extraDungeonTasks),
+    lootWeights: obj(settings.lootWeights)
+  } };
+  const payload = { record, members };
+  if (edgeCache) {
+    try {
+      await edgeCache.put(COMMUNITY_DIRECTORY_CACHE_KEY, new Response(JSON.stringify(payload), {
+        headers:{ 'Content-Type':'application/json; charset=utf-8', 'Cache-Control':'public, s-maxage=30' }
+      }));
+    } catch (_) { /* Directory remains correct if this data-centre cache is unavailable. */ }
+  }
+  return payload;
 }
 
 export function findConfirmedMemberByDiscordId(members, discordId) {

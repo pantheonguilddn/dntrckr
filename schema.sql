@@ -121,7 +121,25 @@ CREATE TABLE IF NOT EXISTS character_activity_events (
 CREATE INDEX IF NOT EXISTS idx_character_activity_week ON character_activity_events(week_key);
 CREATE INDEX IF NOT EXISTS idx_character_activity_character_at ON character_activity_events(character_key, at);
 CREATE INDEX IF NOT EXISTS idx_character_activity_at ON character_activity_events(at);
+CREATE TABLE IF NOT EXISTS character_weekly_archives (
+  character_key TEXT NOT NULL,
+  week_key TEXT NOT NULL,
+  completion_rate INTEGER NOT NULL DEFAULT 0,
+  state_codes TEXT NOT NULL DEFAULT '',
+  task_order_json TEXT NOT NULL DEFAULT '[]',
+  created_at INTEGER NOT NULL,
+  PRIMARY KEY (character_key, week_key)
+);
+CREATE INDEX IF NOT EXISTS idx_character_weekly_archives_week ON character_weekly_archives(week_key);
+CREATE TABLE IF NOT EXISTS tracker_system_reset_state (
+  id INTEGER PRIMARY KEY CHECK (id = 1),
+  daily_boundary INTEGER NOT NULL DEFAULT 0,
+  weekly_boundary INTEGER NOT NULL DEFAULT 0,
+  updated_at INTEGER NOT NULL DEFAULT 0
+);
+INSERT OR IGNORE INTO tracker_system_reset_state (id, daily_boundary, weekly_boundary, updated_at) VALUES (1, 0, 0, 0);
 CREATE TABLE IF NOT EXISTS character_activity_meta (id INTEGER PRIMARY KEY CHECK (id = 1), tracking_started_at INTEGER NOT NULL DEFAULT 0);
+INSERT OR IGNORE INTO character_activity_meta (id, tracking_started_at) VALUES (1, CAST(strftime('%s','now') AS INTEGER) * 1000);
 
 CREATE TABLE IF NOT EXISTS tracker_storage_changes (
   change_type TEXT NOT NULL CHECK (change_type IN ('cell', 'timing', 'full', 'feed')),
@@ -139,7 +157,7 @@ CREATE TABLE IF NOT EXISTS tracker_storage_meta (
   migration_in_progress INTEGER NOT NULL DEFAULT 0 CHECK (migration_in_progress IN (0, 1)),
   migration_lock_until INTEGER NOT NULL DEFAULT 0,
   migration_lock_token TEXT NOT NULL DEFAULT '',
-  schema_version INTEGER NOT NULL DEFAULT 1,
+  schema_version INTEGER NOT NULL DEFAULT 2,
   revision INTEGER NOT NULL DEFAULT 0,
   updated_at INTEGER NOT NULL DEFAULT 0,
   migration_at INTEGER NOT NULL DEFAULT 0,
@@ -148,7 +166,7 @@ CREATE TABLE IF NOT EXISTS tracker_storage_meta (
   analytics_history_cleared_at INTEGER NOT NULL DEFAULT 0
 );
 INSERT OR IGNORE INTO tracker_storage_meta (id, migration_complete, migration_in_progress, migration_lock_until, schema_version, revision, updated_at, migration_at)
-VALUES (1, 0, 0, 0, 1, 0, 0, 0);
+VALUES (1, 0, 0, 0, 2, 0, 0, 0);
 INSERT OR IGNORE INTO tracker_storage_changes (change_type, character_key, task_key, week_key, revision)
 SELECT 'full', '', '', '', revision FROM tracker_storage_meta WHERE id = 1;
 INSERT OR IGNORE INTO tracker_storage_changes (change_type, character_key, task_key, week_key, revision)

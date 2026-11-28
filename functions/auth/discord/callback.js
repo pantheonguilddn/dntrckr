@@ -1,4 +1,4 @@
-import { getCookie, jsonResponse, redirectResponse, randomToken, sha256, stateCookie, sessionCookie } from '../../_utils/auth.js';
+import { getCookie, redirectResponse, randomToken, sha256, stateCookie, SESSION_TTL_SECONDS, makeSessionCookie } from '../../_utils/auth.js';
 
 export async function onRequestGet({ request, env }) {
   const url = new URL(request.url);
@@ -66,7 +66,7 @@ export async function onRequestGet({ request, env }) {
 
   const sessionToken = randomToken();
   const tokenHash = await sha256(sessionToken);
-  const expiresAt = now + 7 * 24 * 60 * 60 * 1000;
+  const expiresAt = now + SESSION_TTL_SECONDS * 1000;
   const avatar = String(discordUser.avatar || ''); // Store Discord's hash; the client supports hashes and legacy full CDN URLs.
   const username = String(discordUser.global_name || discordUser.username || 'Discord member').slice(0, 100);
   await env.PANTHEON_DB.prepare(`
@@ -74,6 +74,6 @@ export async function onRequestGet({ request, env }) {
     VALUES (?, ?, ?, ?, ?, ?)
   `).bind(tokenHash, discordId, username, avatar, expiresAt, now).run();
   await env.PANTHEON_DB.prepare('DELETE FROM sessions WHERE expires_at <= ?').bind(now).run();
-  const sessionCookieValue = `${sessionCookie}=${sessionToken}; Path=/; Max-Age=${7 * 24 * 60 * 60}; HttpOnly; Secure; SameSite=Lax`;
+  const sessionCookieValue = makeSessionCookie(sessionToken, SESSION_TTL_SECONDS);
   return redirectResponse('/', [clearState, sessionCookieValue]);
 }

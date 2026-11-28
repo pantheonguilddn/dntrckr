@@ -17,7 +17,9 @@ assert.doesNotMatch(scheduleSource, /getTargetResetTimeUTC\(false\)|nextDailyBou
 assert.match(reconcileSource, /getMemberTrackedCharacterNames\(member\)/, 'reset resolves the signed-in owner roster');
 assert.match(reconcileSource, /!ownCharacters\.length/, 'reset waits until a real owner roster is loaded');
 assert.match(reconcileSource, /remoteRefreshBusy/, 'reset does not race shared-record refresh');
-assert.match(reconcileSource, /scheduleLocalResetRetry\(10000\)/, 'failed/delayed reset retries at a controlled cadence');
+assert.match(reconcileSource, /scheduleLocalResetRetry\(\)/, 'failed/delayed reset retries use exponential backoff');
+assert.match(reconcileSource, /sinceAttempt < 30000/, 'reset retries cannot form a tight loop');
+assert.match(reconcileSource, /localResetReconciledBoundary >= dueBoundary/, 'an already completed weekly boundary is skipped on focus');
 assert.match(reconcileSource, /localResetReconciledBoundary = completedBoundary/, 'boundary is acknowledged only after sync and authoritative refresh');
 assert.match(reconcileSource, /const stillDue = pantheonNow\(\) >= boundary && localResetReconciledBoundary < boundary/, 'failed attempts keep their boundary pending');
 assert.match(indexSource, /scheduleWeeklyReportPrompt\(250\)/, 'weekly report prompt is retried after reset and remote hydration');

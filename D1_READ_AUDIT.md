@@ -1,0 +1,39 @@
+# D1 read-path audit — 1.7.0-r01
+
+## Evidence-based finding from the r58 source
+
+The r58 presence endpoint refreshed every 90 seconds from each visible tab. Its query selected up to 100 enabled members and ran a correlated `SELECT latest session avatar` for each member. It also loaded the shared `pantheon-main` member directory row. With many continuously open tabs, that creates repeated row lookups for the same guild-wide information.
+
+Illustration only: 25 visible tabs × 960 list refreshes per day (90-second cadence) × up to 100 per-member session lookups is up to 2.4 million correlated lookup executions per day, before counting the outer allowed-user/presence result rows. This is not a measurement of production billing, but it shows why the r58 presence poll was a credible read-amplification hotspot.
+
+## Changes in 1.7.0-r01
+
+1. Presence list refresh is now every 5 minutes instead of every 90 seconds.
+2. The shared presence response is cached for 60 seconds in each Cloudflare data centre.
+3. The per-member correlated sessions avatar subquery is removed. The endpoint uses `user_presence.avatar`, updated by each member's heartbeat. Offline members retain their last known avatar.
+4. Heartbeats run every 5 minutes. Same-data-centre duplicate tabs share a 270-second heartbeat lease, while the D1 upsert still has its own 270-second guard for cross-data-centre or cache-race duplicates.
+5. Presence request handlers no longer run `CREATE TABLE`, `CREATE INDEX`, or `ALTER TABLE` statements. The r58 schema already contains `user_presence` and its indexes.
+6. Tracker revision polling is 120 seconds while Tracker is visible and 300 seconds elsewhere, instead of r58's 15-second active Tracker polling. The local 15-second timer is only a scheduler tick and only sends a request when the longer cadence has elapsed.
+7. The already-completed weekly reset boundary is acknowledged locally. Focus/resume does not trigger another full Tracker read; a full record confirmation is reserved for an actual reset/archive change.
+8. Forum, Messages, Presence and member Profiles now share a 30-second cache of a minimal Member Directory projection. The projection includes only member links/character profiles and the weekly task definitions/loot weights used by Profiles; it excludes character cells, bounty notes, ledger data, messages, and forum attachments.
+9. Short caches collapse matching revision, change-feed, session, activity-marker, reset-catalogue, and presence requests within the same Cloudflare data centre.
+
+## Local query-plan results
+
+The SQLite schema simulation executed the presence, authentication, cell acknowledgement, retention, and incremental-change query shapes. Query plans used:
+
+- `idx_allowed_users_enabled` and the `user_presence` primary key for the guild list;
+- the `sessions` token-hash primary key and enabled-user index for session lookup;
+- the `character_task_cells` primary key for checkbox acknowledgement;
+- `idx_character_activity_at` and `idx_character_timing_character_at` for retention cleanup;
+- the `tracker_storage_changes` primary key and `idx_tracker_storage_changes_type_revision` for incremental change detection.
+
+The r58 indexes were preserved. No `DROP INDEX` statement is in the package.
+
+## Cache limitation
+
+Cloudflare's Workers Cache API is local to the data centre handling the request; it is not a single globally replicated cache. The 60-second/short-lived caches therefore collapse bursts within a location, but requests handled in separate data centres can still reach D1 independently. This is why the package does not claim a guaranteed global cache hit rate.
+
+## Production verification still required
+
+The local tests cannot see the production account's actual number of tabs, data-centre distribution, SQL query timings, or D1 Rows Read. After deployment, use D1 → Insights → Top Queries by Rows Read to confirm the real source. If the presence query is no longer dominant but total reads remain high, target the live top query rather than guessing.
