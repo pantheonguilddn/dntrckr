@@ -2018,15 +2018,14 @@ body.admin-view-as-active .admin-preview-disable { pointer-events:none !importan
 /* Overview banner and account card share a common height; the event line sits above the image. */
 .overview-dashboard-head-r2 { align-items:stretch !important; gap:12px !important; margin:16px 0 12px !important; }
 .overview-dashboard-head-r2 .overview-header-banner { flex:1 1 540px; width:auto !important; min-width:0; height:104px; min-height:104px !important; max-height:104px; margin:0 !important; padding:7px 10px !important; display:grid !important; grid-template-rows:auto minmax(0,1fr); gap:4px; box-sizing:border-box; }
-.guild-event-announcement{position:sticky;top:74px;z-index:55;display:flex;align-items:center;gap:8px;box-sizing:border-box;width:100%;min-height:31px;margin:0 auto 9px;padding:5px 11px;border:1px solid color-mix(in srgb,var(--pt-positive) 45%,var(--pt-border));border-radius:8px;background:color-mix(in srgb,var(--pt-positive) 13%,var(--pt-surface));color:var(--pt-positive);box-shadow:0 3px 12px rgba(0,0,0,.06);font-size:.67rem;line-height:1.25;overflow:hidden}
-.guild-event-announcement-pulse{width:7px;height:7px;flex:0 0 7px;border-radius:50%;background:var(--pt-positive);box-shadow:0 0 0 3px color-mix(in srgb,var(--pt-positive) 17%,transparent)}
-.guild-event-announcement-label{flex:0 0 auto;font-size:.56rem;font-weight:950;letter-spacing:.1em;white-space:nowrap}
-.guild-event-announcement-message{min-width:0;flex:1 1 auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:750;color:var(--pt-text)}
-.guild-event-announcement.is-upcoming .guild-event-announcement-pulse{opacity:.6;box-shadow:none}
-.guild-event-announcement.is-empty .guild-event-announcement-pulse{opacity:.45;box-shadow:none}
+.guild-event-announcement{position:sticky;top:0;z-index:45;display:flex!important;visibility:visible!important;opacity:1!important;align-items:center;gap:9px;box-sizing:border-box;width:min(calc(100% - 20px),1600px);min-height:34px;margin:0 auto 12px;padding:6px 12px;border:1px solid color-mix(in srgb,var(--pt-positive) 52%,var(--pt-border));border-left:4px solid var(--pt-positive);border-radius:8px;background:#e7f5ec;background:linear-gradient(90deg,color-mix(in srgb,var(--pt-positive) 22%,var(--pt-surface)),color-mix(in srgb,var(--pt-positive) 12%,var(--pt-surface)));color:var(--pt-positive);box-shadow:0 3px 13px rgba(0,0,0,.10);font-size:.7rem;line-height:1.3;overflow:hidden;pointer-events:auto}
+.guild-event-announcement-pulse{width:8px;height:8px;flex:0 0 8px;border-radius:50%;background:var(--pt-positive);box-shadow:0 0 0 3px color-mix(in srgb,var(--pt-positive) 20%,transparent)}
+.guild-event-announcement-label{flex:0 0 auto;font-size:.58rem;font-weight:950;letter-spacing:.11em;white-space:nowrap;color:var(--pt-positive)}
+.guild-event-announcement-message{min-width:0;flex:1 1 auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:800;color:var(--pt-text)}
+.guild-event-announcement.is-upcoming .guild-event-announcement-pulse{opacity:.7;box-shadow:none}
+.guild-event-announcement.is-empty .guild-event-announcement-pulse{opacity:.55;box-shadow:none}
 .guild-event-announcement.is-event-live .guild-event-announcement-label{color:var(--pt-positive)}
-@media(max-width:1180px){.guild-event-announcement{top:112px}}
-@media(max-width:760px){.guild-event-announcement{top:145px;min-height:29px;padding:5px 8px;gap:6px}.guild-event-announcement-label{font-size:.51rem}.guild-event-announcement-message{font-size:.62rem}}
+@media(max-width:760px){.guild-event-announcement{width:calc(100% - 14px);min-height:32px;padding:5px 8px;gap:7px;margin-bottom:8px}.guild-event-announcement-label{font-size:.52rem}.guild-event-announcement-message{font-size:.64rem}}
 @media(prefers-reduced-motion:no-preference){.guild-event-announcement-pulse{animation:guildNoticePulse 2.8s ease-in-out infinite}@keyframes guildNoticePulse{0%,100%{opacity:1}50%{opacity:.52}}}
 .overview-dashboard-head-r2 .overview-header-banner .overview-banner { width:100% !important; height:100% !important; min-height:0 !important; max-height:none !important; object-fit:contain !important; margin:0 !important; }
 .overview-banner-fallback[hidden] { display:none !important; }
@@ -3974,6 +3973,13 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
         </div>
     </div>
 
+    <!-- Global guild events strip: outside page panels so it remains visible on every tool. -->
+    <div class="guild-event-announcement is-empty" id="overview-event-notice" role="status" aria-live="off" aria-label="Pantheon guild event announcements">
+        <span class="guild-event-announcement-pulse" aria-hidden="true"></span>
+        <span class="guild-event-announcement-label" id="overview-event-notice-label">EVENTS</span>
+        <span class="guild-event-announcement-message" id="overview-event-notice-message">No live guild events right now. New schedules and announcements will appear here.</span>
+    </div>
+
     <aside class="tool-drawer" id="tool-drawer" hidden aria-hidden="true">
         <div class="tool-drawer-head">
             <div>
@@ -4073,11 +4079,6 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
     </div>
 
     <main id="overview-page" class="app-page overview-page">
-        <div class="guild-event-announcement is-empty" id="overview-event-notice" role="status" aria-live="off" aria-label="Pantheon guild event announcements">
-            <span class="guild-event-announcement-pulse" aria-hidden="true"></span>
-            <span class="guild-event-announcement-label" id="overview-event-notice-label">GUILD NOTICE</span>
-            <span class="guild-event-announcement-message" id="overview-event-notice-message">Pantheon event and maintenance notices will appear here.</span>
-        </div>
         <section class="overview-dashboard-head overview-dashboard-head-r2">
             <section class="overview-feature-banner overview-header-banner" aria-label="Pantheon guild banner">
                 <img class="overview-banner" src="Guild%20Banner.png" alt="Pantheon guild banner" onerror="this.hidden=true;const fallback=this.parentElement.querySelector('.overview-banner-fallback');if(fallback)fallback.hidden=false;">
@@ -9971,7 +9972,7 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
                 });
             });
             candidates.sort((a,b)=>a.sort-b.sort || a.start-b.start || a.message.localeCompare(b.message));
-            return candidates.length ? candidates : [{ key:'default-guild-notice', label:'GUILD NOTICE', status:'empty', message:'No active guild events. Event schedules, maintenance notices, and important updates will appear here.' }];
+            return candidates.length ? candidates : [{ key:'default-guild-notice', label:'GUILD NOTICE', status:'empty', message:'No live guild events right now. New schedules and announcements will appear here.' }];
         }
         function updateOverviewEventNotice(rotate = false) {
             const el = document.getElementById('overview-event-notice');
@@ -9998,6 +9999,8 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
             if (!overviewEventCountdownTimer) overviewEventCountdownTimer = window.setInterval(() => updateOverviewEventNotice(false), 30000);
             if (!overviewEventRotationTimer) overviewEventRotationTimer = window.setInterval(() => updateOverviewEventNotice(true), 7000);
         }
+        // The strip is global, not part of the Overview panel; initialize it before page selection.
+        updateOverviewEventNotice();
 
         function updateOverviewProfile(user) {
             updateOverviewEventNotice();
