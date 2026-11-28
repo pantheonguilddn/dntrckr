@@ -1,0 +1,534 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pantheon Tools · Admin Console · r61</title>
+<style>
+:root{color-scheme:dark;--bg:#0b1020;--surface:#111a2d;--surface2:#1b2742;--border:#2a3857;--text:#eef2ff;--muted:#a7b4d0;--accent:#8d9aff;--good:#57d6a4;--danger:#ff8796}
+:root[data-pantheon-theme="light"]{color-scheme:light;--bg:#f4f6fb;--surface:#fff;--surface2:#e9eef7;--border:#cfd7e5;--text:#1a2230;--muted:#4d5a70;--accent:#465acb;--good:#087e65;--danger:#b93852}
+:root[data-pantheon-theme="eye-comfort"]{color-scheme:light;--bg:#f0eddf;--surface:#faf7eb;--surface2:#e6e0cc;--border:#c9c1a8;--text:#30352d;--muted:#505544;--accent:#596f43;--good:#427650;--danger:#a64b4b}
+:root[data-pantheon-theme="pastel"]{color-scheme:light;--bg:#f2e5fa;--surface:#fff9ff;--surface2:#ead6f4;--border:#d6bfe3;--text:#45304f;--muted:#5e4b69;--accent:#78509c;--good:#276d5d;--danger:#b94f78}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 10% 0%,rgba(91,111,220,.18),transparent 42%),var(--bg);color:var(--text);font:14px/1.5 Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+main{width:min(920px,calc(100% - 32px));margin:36px auto 60px}header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:22px;flex-wrap:wrap}.brand{font-size:12px;letter-spacing:.16em;font-weight:900}.brand small{display:block;color:var(--muted);font-size:10px;letter-spacing:.08em;font-weight:600;margin-top:5px}h1{font-size:30px;letter-spacing:-.04em;margin:12px 0 6px}h2{font-size:15px;margin:0 0 8px}p{color:var(--muted);font-size:12px;line-height:1.7;margin:7px 0 12px}.card{padding:20px;border:1px solid var(--border);border-radius:16px;background:var(--surface);margin:14px 0}.kicker{font-size:9px;color:#aab8ff;font-weight:900;letter-spacing:.18em;text-transform:uppercase}.grid{display:grid;grid-template-columns:1fr 1fr;gap:11px}.field{display:flex;flex-direction:column;gap:6px;color:var(--muted);font-size:10px;font-weight:800;letter-spacing:.08em;text-transform:uppercase}.field input{width:100%;min-height:40px;padding:9px 10px;border:1px solid var(--border);border-radius:8px;background:#0d1422;color:var(--text);font:12px inherit;letter-spacing:normal;text-transform:none}.actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:12px}.btn{border:1px solid var(--border);border-radius:9px;background:var(--surface2);color:var(--text);padding:10px 13px;font-size:11px;font-weight:800;cursor:pointer}.btn.primary{background:#6676ec;border-color:#7c8aff;color:white}.btn.danger{color:#ffc5cc;border-color:#78414d}.btn:disabled{opacity:.5;cursor:wait}.status{margin:10px 0 0;padding:10px 12px;border-left:3px solid var(--accent);background:#111827;border-radius:5px;color:#c7d2e9;font-size:11px;white-space:pre-wrap;overflow-wrap:anywhere}.status.error{border-left-color:var(--danger)}.status.ok{border-left-color:var(--good)}.hint{font-size:10px;color:#8292af}.list{display:grid;gap:7px;margin-top:12px}.person{display:flex;justify-content:space-between;gap:12px;align-items:center;border:1px solid var(--border);border-radius:9px;padding:10px;background:#111928}.person strong{font-size:11px}.person small{display:block;color:var(--muted);font-size:10px;overflow-wrap:anywhere}.badge{font-size:9px;color:#c7d1ff;border:1px solid #465788;padding:4px 7px;border-radius:999px}.toplink{color:#d6ddff;font-size:11px;text-decoration:none;border:1px solid var(--border);border-radius:8px;padding:8px 10px}.hidden{display:none!important}.checkbox-line{display:flex;align-items:flex-start;gap:8px;color:var(--muted);font-size:11px;margin-top:10px}.checkbox-line input{margin-top:2px}@media(max-width:640px){main{margin-top:20px}.grid{grid-template-columns:1fr}h1{font-size:26px}.card{padding:15px}}
+
+/* Shared Pantheon theme; color-only overrides so the admin page keeps its typography. */
+body{background:var(--bg);color:var(--text)}
+html[data-pantheon-theme="light"] body{background:radial-gradient(ellipse at 15% 3%,rgba(82,101,215,.12),transparent 45%),radial-gradient(ellipse at 90% 8%,rgba(55,160,133,.09),transparent 38%),var(--bg)}
+html[data-pantheon-theme="eye-comfort"] body{background:radial-gradient(ellipse at 15% 3%,rgba(130,143,91,.13),transparent 45%),radial-gradient(ellipse at 90% 8%,rgba(191,154,92,.10),transparent 38%),var(--bg)}
+html[data-pantheon-theme="pastel"] body{background:radial-gradient(ellipse at 15% 3%,rgba(186,132,205,.16),transparent 45%),radial-gradient(ellipse at 90% 8%,rgba(132,201,190,.13),transparent 38%),var(--bg)}
+html[data-pantheon-theme] .card{background:var(--surface);border-color:var(--border);color:var(--text)}
+html[data-pantheon-theme] .field input,html[data-pantheon-theme] .field select,html[data-pantheon-theme] input,html[data-pantheon-theme] select,html[data-pantheon-theme] textarea{background:var(--surface2);color:var(--text);border-color:var(--border)}
+html[data-pantheon-theme] .status,html[data-pantheon-theme] .person{background:var(--surface2);color:var(--text);border-color:var(--border)}
+html[data-pantheon-theme] .hint,html[data-pantheon-theme] p,html[data-pantheon-theme] .brand small{color:var(--muted)}
+html[data-pantheon-theme] .kicker{color:var(--accent)}
+html[data-pantheon-theme] .badge{color:var(--accent);border-color:var(--border);background:var(--surface2)}
+html[data-pantheon-theme] .toplink,html[data-pantheon-theme] .btn:not(.primary):not(.danger){background:var(--surface2);color:var(--text);border-color:var(--border)}
+html[data-pantheon-theme] .btn.primary{background:#5865f2;color:#fff;border-color:#7780ff}
+html[data-pantheon-theme] .btn.danger{color:var(--danger);border-color:var(--border)}
+.admin-logo{width:40px;height:40px;object-fit:contain;flex:0 0 40px}.brand{display:flex;align-items:center;gap:10px}.admin-header-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.pantheon-theme-control{display:inline-flex;align-items:center;gap:7px;color:var(--muted);font-size:11px;font-weight:800;letter-spacing:.03em;white-space:nowrap}.pantheon-theme-control select{min-height:34px;padding:6px 8px;border:1px solid var(--border);border-radius:8px;background:var(--surface2);color:var(--text);cursor:pointer}
+
+
+
+/* Pantheon Tools v1.6.4 — matching administrator console styling. */
+html{min-height:100%;background:var(--bg)}
+body{min-height:100vh;background:radial-gradient(ellipse at 15% 3%,rgba(82,103,217,.20),transparent 45%),radial-gradient(ellipse at 90% 8%,rgba(87,214,164,.09),transparent 38%),var(--bg);padding:22px 0 48px}
+html[data-pantheon-theme="light"] body{background:radial-gradient(ellipse at 10% 0%,rgba(82,101,215,.10),transparent 42%),var(--bg)}
+html[data-pantheon-theme="eye-comfort"] body{background:radial-gradient(ellipse at 10% 0%,rgba(130,143,91,.10),transparent 42%),var(--bg)}
+html[data-pantheon-theme="pastel"] body{background:radial-gradient(ellipse at 10% 0%,rgba(186,132,205,.12),transparent 42%),var(--bg)}
+main{width:min(1060px,calc(100% - 32px));margin:0 auto 48px}
+header{position:relative;gap:18px;flex-wrap:wrap;margin:0 0 22px;padding:14px 18px;border:1px solid var(--border);border-radius:16px;background:var(--surface);box-shadow:0 12px 34px rgba(0,0,0,.07)}
+.admin-home-link{color:var(--text);text-decoration:none;cursor:pointer}.admin-home-link:hover{color:var(--accent)}
+.brand{gap:12px;line-height:1.35;letter-spacing:.13em;font-weight:900;font-size:12px}
+.admin-logo{width:44px;height:44px;padding:3px;border:1px solid var(--border);border-radius:12px;background:var(--surface2)}
+.brand small{display:block;font-size:9px;letter-spacing:.08em;margin-top:4px;line-height:1.5}
+.kicker{font-size:10px;font-weight:900;letter-spacing:.17em;text-transform:uppercase}
+h1{font-size:clamp(27px,3vw,36px);letter-spacing:-.035em;margin:8px 0 10px}
+main>p{max-width:850px;color:var(--muted);line-height:1.75;margin-bottom:22px}
+#auth-status{border-radius:12px;padding:13px 15px;margin-bottom:20px;border:1px solid var(--border);border-left:4px solid var(--accent);background:var(--surface);box-shadow:0 6px 18px rgba(0,0,0,.04)}
+.card{padding:20px;margin:14px 0;border-radius:15px;box-shadow:0 7px 22px rgba(0,0,0,.04)}
+.card h2{font-size:14px;letter-spacing:-.01em;margin:0 0 8px}
+.card p{color:var(--muted);line-height:1.65}
+.grid{gap:12px}
+.field{gap:7px;font-size:10px;letter-spacing:.08em}
+.field input,.field select,html[data-pantheon-theme] input,html[data-pantheon-theme] select,html[data-pantheon-theme] textarea{min-height:41px;border-radius:9px;padding:9px 11px}
+.actions{gap:8px}
+.btn{min-height:38px;border-radius:9px;padding:9px 13px;transition:transform .14s ease,border-color .14s ease,background .14s ease}
+.btn:hover:not(:disabled){transform:translateY(-1px)}
+.btn.primary{background:#5267d9;border-color:#7082ec;color:#fff}
+.btn.danger{background:#a64052;color:#fff;border-color:#bd5365}
+.toplink{border-radius:9px;font-weight:750;transition:background .14s ease,border-color .14s ease}
+.person{border-radius:11px;padding:12px;background:var(--surface2);box-shadow:0 3px 12px rgba(0,0,0,.025)}
+.badge{font-weight:850;letter-spacing:.02em}
+.status{border-radius:10px;line-height:1.6}
+.checkbox-line{line-height:1.55}
+.pantheon-theme-control select{border-radius:9px;min-height:36px;padding:7px 10px}
+@media(max-width:640px){body{padding:10px 0 30px}main{width:calc(100% - 20px)}header{padding:12px;border-radius:13px}.admin-header-actions{width:100%;justify-content:flex-start}.card{padding:15px}}
+
+
+/* Feedback polish: keep every original font size and layout dimension unchanged. */
+html[data-pantheon-theme="light"] .field,html[data-pantheon-theme="light"] .hint,html[data-pantheon-theme="light"] .brand small,html[data-pantheon-theme="light"] .person small,
+html[data-pantheon-theme="eye-comfort"] .field,html[data-pantheon-theme="eye-comfort"] .hint,html[data-pantheon-theme="eye-comfort"] .brand small,html[data-pantheon-theme="eye-comfort"] .person small,
+html[data-pantheon-theme="pastel"] .field,html[data-pantheon-theme="pastel"] .hint,html[data-pantheon-theme="pastel"] .brand small,html[data-pantheon-theme="pastel"] .person small { color:var(--muted); opacity:1; font-weight:750; }
+html[data-pantheon-theme="pastel"] .card{background:linear-gradient(160deg,#fff9ff,#f1e2f8);}
+html[data-pantheon-theme="light"] .badge,html[data-pantheon-theme="eye-comfort"] .badge,html[data-pantheon-theme="pastel"] .badge{font-weight:850;}
+</style>
+<script>try{document.documentElement.setAttribute('data-pantheon-theme',localStorage.getItem('pantheon-theme-choice-v1')||'dark')}catch(_){document.documentElement.setAttribute('data-pantheon-theme','dark')}</script>
+<style id="admin-character-styles">
+.character-admin-toolbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:12px 0}.character-owner-card{padding:14px;border:1px solid var(--border);border-radius:12px;background:var(--surface2);margin:10px 0}.character-owner-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:12px}.character-owner-head h3{font-size:13px;margin:0}.character-owner-head small{display:block;color:var(--muted);font-size:10px;font-weight:500;margin-top:3px}.admin-character-rows{display:grid;gap:8px}.admin-character-row{display:grid;grid-template-columns:minmax(130px,1.2fr) minmax(135px,1fr) auto auto auto;align-items:end;gap:8px;padding:10px;border:1px solid var(--border);border-radius:10px;background:var(--surface)}.admin-character-row .field{min-width:0}.admin-character-row .field input,.admin-character-row .field select{background:var(--bg);color:var(--text);border:1px solid var(--border);border-radius:8px;min-height:38px;padding:8px;font:12px inherit;letter-spacing:normal;text-transform:none}.admin-main-choice,.admin-track-choice{display:flex;align-items:center;gap:6px;color:var(--text);font-size:10px;font-weight:800;white-space:nowrap;min-height:38px}.admin-main-choice input,.admin-track-choice input{accent-color:var(--accent)}.admin-remove-character{border:1px solid var(--border);border-radius:8px;background:var(--surface2);color:var(--danger);padding:8px 10px;font-weight:900;cursor:pointer;min-height:38px}.character-admin-status{margin:10px 0;padding:10px 12px;border-left:3px solid var(--accent);border-radius:6px;background:var(--surface2);color:var(--text);font-size:11px;white-space:pre-wrap}.character-admin-empty{padding:12px;color:var(--muted);font-size:11px}@media(max-width:760px){.admin-character-row{grid-template-columns:1fr 1fr}.admin-character-row .field:first-child{grid-column:1/-1}.admin-main-choice,.admin-track-choice{min-height:32px}.admin-remove-character{grid-column:1/-1}}
+</style>
+
+<style id="pantheon-admin-tool-launcher-style">
+.tool-launcher-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin-top:12px}.tool-launcher-link{display:flex;flex-direction:column;gap:5px;min-width:0;padding:12px;border:1px solid var(--border);border-radius:10px;background:var(--surface2);color:var(--text);text-decoration:none;font-size:12px;font-weight:850;transition:border-color .15s,transform .15s}.tool-launcher-link:hover{border-color:var(--accent);transform:translateY(-1px)}.tool-launcher-link small{font-size:10px;font-weight:500;color:var(--muted);line-height:1.5}.tool-launcher-intro{font-size:11px;color:var(--muted);line-height:1.65}@media(max-width:760px){.tool-launcher-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:470px){.tool-launcher-grid{grid-template-columns:1fr}}
+</style>
+
+<style id="pantheon-admin-r5-theme-contrast">
+/* Explicitly pair the return link's text and surface for every appearance. */
+html[data-pantheon-theme="light"] header .toplink,
+html[data-pantheon-theme="eye-comfort"] header .toplink,
+html[data-pantheon-theme="pastel"] header .toplink { background:var(--surface2) !important; color:var(--text) !important; border-color:var(--border) !important; }
+</style>
+
+<style id="pantheon-v168-r7-admin-main-fill">
+:root[data-pantheon-theme="dark"] { --pt-main-fill:#2d3850; --pt-main-star:#eed184; }
+:root[data-pantheon-theme="light"] { --pt-main-fill:#e8edff; --pt-main-star:#7c5a0b; }
+:root[data-pantheon-theme="eye-comfort"] { --pt-main-fill:#e9e9d4; --pt-main-star:#6d5a16; }
+:root[data-pantheon-theme="pastel"] { --pt-main-fill:#f1e0fa; --pt-main-star:#80519b; }
+:root[data-pantheon-theme] .main-character-badge,:root[data-pantheon-theme] .profile-confirm-main { border:0 !important; border-radius:0 !important; padding:0 !important; background:transparent !important; color:var(--pt-main-star) !important; -webkit-text-fill-color:var(--pt-main-star) !important; box-shadow:none !important; }
+:root[data-pantheon-theme] .member-directory-char.is-main-character { border:1px solid var(--pt-border) !important; background:var(--pt-main-fill) !important; color:var(--pt-text) !important; box-shadow:none !important; }
+:root[data-pantheon-theme] .class-setup-table tr.is-main-character td,:root[data-pantheon-theme] .team-table tr.is-main-character td { background:var(--pt-main-fill) !important; border-top:1px solid var(--pt-border) !important; border-bottom:1px solid var(--pt-border) !important; color:var(--pt-text) !important; }
+</style>
+
+
+<style id="pantheon-admin-r10-revoke-contrast">
+/* The Revoke action uses a red fill, so keep its label white in every theme. */
+html[data-pantheon-theme] #allowlist-list .btn.danger {
+  background: #a64052 !important;
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
+  border-color: #bd5365 !important;
+}
+html[data-pantheon-theme] #allowlist-list .btn.danger:hover:not(:disabled) { background: #913747 !important; }
+</style>
+
+<style id="activity-reference-admin-styles">
+.activity-reference-toolbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:12px 0}
+.activity-reference-list{display:grid;gap:12px;margin-top:12px}
+.activity-reference-card{border:1px solid var(--border);border-radius:12px;padding:0;background:var(--surface2);min-width:0;overflow:hidden}
+.activity-reference-summary{list-style:none;display:flex;align-items:center;gap:12px;padding:12px 14px;cursor:pointer;min-width:0}
+.activity-reference-summary::-webkit-details-marker{display:none}
+.activity-reference-summary:after{content:"＋";margin-left:auto;color:var(--muted);font-weight:900}
+.activity-reference-card[open]>.activity-reference-summary:after{content:"−"}
+.activity-reference-summary-main{flex:1;min-width:0}
+.activity-reference-summary-main strong{display:block;font-size:12px;overflow-wrap:anywhere}
+.activity-reference-summary-main small{display:block;color:var(--muted);font-size:10px;margin-top:3px;font-weight:500;line-height:1.4}
+.activity-reference-card-body{padding:0 14px 14px}
+.activity-reference-card-body .activity-reference-card-head{margin-top:3px}
+.activity-reference-card-head{display:grid;grid-template-columns:minmax(220px,1fr) auto;align-items:end;gap:10px;margin-bottom:10px}
+.activity-reference-card-head .field{min-width:0}
+.activity-reference-fields{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px}
+.activity-reference-fields .field{min-width:0}
+.activity-reference-fields .field input,.activity-reference-fields .field select,.activity-reference-fields .field textarea{width:100%;box-sizing:border-box;min-width:0;background:var(--bg);color:var(--text);border:1px solid var(--border);border-radius:8px;padding:8px 9px;font:inherit;font-size:12px;letter-spacing:normal;text-transform:none}
+.activity-reference-fields .field input,.activity-reference-fields .field select{min-height:37px}
+.activity-reference-fields .field textarea{min-height:64px;resize:vertical;line-height:1.45}
+.activity-reference-fields .wide{grid-column:span 2}
+.activity-reference-fields .full{grid-column:1/-1}
+.activity-reference-fields .field small{display:block;color:var(--muted);font-size:10px;margin-top:4px;line-height:1.35}
+.activity-reference-remove{min-height:37px;padding:8px 11px;border:1px solid var(--border);border-radius:8px;background:var(--surface);color:var(--danger);font-weight:800;cursor:pointer}
+.activity-reference-meta{font-size:11px;color:var(--muted);line-height:1.5;margin:4px 0 10px}
+@media(max-width:820px){.activity-reference-fields{grid-template-columns:repeat(2,minmax(0,1fr))}.activity-reference-fields .wide{grid-column:span 2}}
+@media(max-width:480px){.activity-reference-summary{padding:10px}.activity-reference-card-body{padding:0 10px 10px}.activity-reference-card-head{grid-template-columns:minmax(0,1fr) auto}.activity-reference-fields{grid-template-columns:1fr}.activity-reference-fields .wide,.activity-reference-fields .full{grid-column:1/-1}}
+</style>
+
+
+<style>
+.owner-audit-summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:9px;margin:12px 0}
+.owner-audit-stat{padding:11px;border:1px solid var(--border);border-radius:10px;background:var(--surface2)}
+.owner-audit-stat strong{display:block;font-size:19px;line-height:1.25;color:var(--text)}
+.owner-audit-stat small{display:block;color:var(--muted);font-size:10px;margin-top:4px}
+.owner-audit-card{display:grid;gap:10px;border:1px solid var(--border);border-radius:11px;padding:13px;background:var(--surface2)}
+.owner-audit-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.owner-audit-name{font-size:12px;font-weight:850;color:var(--text)}
+.owner-audit-meta,.owner-audit-detail{font-size:10px;color:var(--muted);overflow-wrap:anywhere}
+.owner-audit-badge{display:inline-flex;align-items:center;border:1px solid var(--border);border-radius:999px;padding:4px 8px;font-size:9px;font-weight:850;max-width:100%}
+.owner-audit-badge.good{color:var(--good)}.owner-audit-badge.warn{color:#e6b85c}.owner-audit-badge.bad{color:var(--danger)}
+.owner-audit-characters{display:flex;gap:6px;flex-wrap:wrap}
+.owner-audit-character{border:1px solid var(--border);border-radius:7px;padding:4px 7px;font-size:10px;color:var(--text);background:var(--surface)}
+.owner-audit-character small{display:block;color:var(--muted);font-size:9px}
+.owner-audit-controls{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.owner-audit-controls select{min-width:min(360px,100%);max-width:100%;min-height:38px;padding:8px 10px;border:1px solid var(--border);border-radius:8px;background:var(--surface);color:var(--text);font:inherit;font-size:11px}
+.owner-audit-issues{padding:9px 11px;border-radius:8px;border:1px solid var(--border);font-size:10px;color:var(--muted);line-height:1.55}
+.owner-audit-archived{margin-top:14px;border:1px solid var(--border);border-radius:10px;background:var(--surface2);padding:10px 12px}
+.owner-audit-archived>summary{cursor:pointer;font-weight:850;font-size:11px;color:var(--text)}
+.owner-audit-archived>p{font-size:10px;line-height:1.5;color:var(--muted);margin:8px 0}
+.owner-audit-archived-list{display:grid;gap:8px;margin-top:10px}
+.owner-audit-archived-row{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;border:1px solid var(--border);border-radius:8px;padding:9px;background:var(--surface)}
+.owner-audit-archived-row strong{display:block;font-size:11px;color:var(--text)}
+.owner-audit-archived-row small{display:block;font-size:9px;color:var(--muted);margin-top:3px}
+@media(max-width:640px){.owner-audit-controls{align-items:stretch}.owner-audit-controls select,.owner-audit-controls button{width:100%}}
+
+.extra-dungeon-groups{display:grid;gap:10px;margin-top:12px}.extra-dungeon-group{border:1px solid var(--border);border-radius:11px;padding:12px;background:var(--surface2)}.extra-dungeon-group-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:9px}.extra-dungeon-group-head strong{font-size:11px}.extra-dungeon-group-head small{font-size:9px;color:var(--muted);font-weight:800;text-transform:uppercase;letter-spacing:.07em}.extra-dungeon-options{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:7px}.extra-dungeon-option{display:flex;align-items:flex-start;gap:8px;padding:7px 8px;border:1px solid var(--border);border-radius:8px;background:var(--surface);color:var(--text);font-size:11px;line-height:1.45}.extra-dungeon-option input{margin:2px 0 0;accent-color:var(--accent);flex:0 0 auto}.extra-dungeon-option span{overflow-wrap:anywhere}.extra-dungeon-footnote{margin-top:10px;font-size:10px;color:var(--muted);line-height:1.6}
+
+</style>
+
+</head>
+<body>
+<main>
+<header><a class="brand admin-home-link" href="/" aria-label="Return to Pantheon Overview"><span>Pantheon Tools<small>Dragon Nest - Classic SEA [Guild Operations]</small></span></a><div class="admin-header-actions"><label class="pantheon-theme-control" for="pantheon-admin-theme-select"><span>Appearance</span><select id="pantheon-admin-theme-select" data-pantheon-theme-select aria-label="Choose appearance theme"><option value="light">Light</option><option value="dark">Dark</option><option value="eye-comfort">Eye comfort</option><option value="pastel">Pastel</option></select></label><a class="toplink" href="/">← Back to Pantheon</a></div></header>
+<div id="auth-status" class="status">Checking your Pantheon administrator session…</div>
+<div id="admin-content" class="hidden">
+  <div class="kicker">Guild administration</div><h1>Pantheon Admin Console</h1><p>Manage approved Discord accounts, player ownership and character registrations, registered dungeon tasks, optional completion exclusions, and the one-time JSONBin migration. Do not share the old JSONBin master key; it is used only for the one-time import form and is not saved by this page.</p>
+  <section class="card">
+    <h2>1. Add an approved Discord account</h2><p>Use the account's numeric Discord user ID, not a username. The member does not need to configure cloud sync after being allowlisted.</p>
+    <form id="allowlist-form"><div class="grid"><label class="field">Discord user ID<input id="discord-id" inputmode="numeric" pattern="[0-9]{17,20}" placeholder="17–20 digit ID" required></label><label class="field">Roster match name (optional)<input id="discord-label" maxlength="100" placeholder="Exact Member Roster owner name"></label></div><div class="actions"><button class="btn primary" type="submit">Add / enable account</button><button class="btn" type="button" id="refresh-list">Refresh list</button></div></form>
+    <div id="allowlist-status" class="status hidden"></div><div id="allowlist-list" class="list"></div>
+    <p class="hint">Pantheon normally matches a Discord profile name to the same-named Member Roster owner automatically. Use Roster match name only if those names differ; enter the exact owner name once. To copy a Discord ID, enable User Settings → Advanced → Developer Mode, then right-click the user's profile and choose Copy User ID.</p>
+  </section>
+  <section class="card" id="admin-tool-launcher">
+    <h2>2. Tool launcher</h2>
+    <p class="tool-launcher-intro">The sidebar has been removed from member accounts. Launch tools from here when working as an administrator. Each link opens Pantheon in a separate tab, where the app checks the signed-in role again. Global changes to dungeon tasks, loot weights, and version savepoints are restricted to administrators.</p>
+    <div class="tool-launcher-grid">
+      <a class="tool-launcher-link" href="/#overview" target="_blank" rel="noopener">Overview<small>Return to the workspace dashboard.</small></a>
+      <a class="tool-launcher-link" href="/#tracker" target="_blank" rel="noopener">Tracker<small>Open the task board in your Personal View.</small></a>
+      <a class="tool-launcher-link" href="/#team-builder" target="_blank" rel="noopener">Team Builder<small>Build parties and inspect role coverage.</small></a>
+      <a class="tool-launcher-link" href="/#card-wiki" target="_blank" rel="noopener">Card Database<small>Search card stats and build options.</small></a>
+      <a class="tool-launcher-link" href="/#member-roster" target="_blank" rel="noopener">Member Roster<small>Manage owner registrations and character details.</small></a>
+      <a class="tool-launcher-link" href="/#salary-calculator" target="_blank" rel="noopener">Salary Calculator<small>Calculate and split party income.</small></a>
+      <a class="tool-launcher-link" href="/#ledger" target="_blank" rel="noopener">Ledger<small>Available only to the authorized Ledger accounts.</small></a>
+      <a class="tool-launcher-link" href="/#sync-now" target="_blank" rel="noopener">Sync Now<small>Request an immediate shared-data refresh.</small></a>
+      <a class="tool-launcher-link" href="/#version-history" target="_blank" rel="noopener">Version History<small>Inspect and restore global savepoints.</small></a>
+      <a class="tool-launcher-link" href="/#landing-settings" target="_blank" rel="noopener">Default Landing Page<small>Set where your Pantheon session opens.</small></a>
+      <a class="tool-launcher-link" href="/#dungeons" target="_blank" rel="noopener">Dungeon Registration<small>Register tasks and edit entries, drops, rewards and run details.</small></a>
+      <a class="tool-launcher-link" href="#extra-dungeons-panel">Extra Dungeons<small>Set tasks to N/A by default and allow per-character opt-in.</small></a>
+      <a class="tool-launcher-link" href="/#loot-weights" target="_blank" rel="noopener">Loot Weights<small>Adjust task prioritization weights.</small></a>
+      <a class="tool-launcher-link" href="/#help" target="_blank" rel="noopener">Tracker Guide<small>Read the member-facing instructions.</small></a>
+    </div>
+  </section>
+  <section class="card" id="character-admin-panel">
+    <h2>3. Character registration &amp; Main designation</h2>
+    <p>Admin-only controls for every member’s registered IGNs, class / job, and Main designation. All registered characters are automatically included in Tracker. Changing a registration requires that member to confirm their details again at their next login.</p>
+    <div class="character-admin-toolbar"><button class="btn" type="button" id="refresh-character-list">Refresh character registrations</button><span class="hint" id="character-admin-count">Loading registrations…</span></div>
+    <div id="character-admin-status" class="character-admin-status hidden"></div>
+    <div id="character-admin-list" class="list"></div>
+  </section>
+  <section class="card" id="owner-audit-panel">
+    <h2>4. Player ownership audit</h2>
+    <p>Manage which enabled Discord account is linked to every Member Roster entry. You can assign, replace, or clear a link. These actions only change account ownership; character registrations and saved progress are preserved.</p>
+    <div class="actions"><button class="btn" type="button" id="refresh-owner-audit">Refresh ownership audit</button><button class="btn" type="button" id="repair-bootstrap-owner-links" hidden>Repair my Admin / Personal identity link</button><button class="btn" type="button" id="refresh-owner-index">Rebuild ownership index</button><button class="btn primary" type="button" id="track-all-registered">Track all registered characters</button></div>
+    <div id="owner-audit-status" class="status hidden"></div>
+    <div id="owner-audit-summary" class="owner-audit-summary"></div>
+    <div id="owner-audit-list" class="list"></div>
+    <details class="owner-audit-archived" id="owner-audit-archived-panel">
+      <summary>Archived account links <span id="owner-audit-archived-count">0</span></summary>
+      <p>Archived entries are removed from the active unlinked-account warnings. Their Member Roster records, character registrations, Tracker visibility, and saved task history remain unchanged. Restore an entry to audit it again.</p>
+      <div id="owner-audit-archived-list" class="owner-audit-archived-list"></div>
+    </details>
+    <p class="hint">A suggested account is based only on an exact allowlist-label match. It is never assigned automatically. For each unresolved owner, verify the person before linking their Discord account. Archive only former members whose Discord account link is no longer active.</p>
+  </section>
+  <section class="card" id="extra-dungeons-panel">
+    <h2>5. Extra Dungeons</h2>
+    <p>This is the shared exclusion list for every registered dungeon task. Checked tasks remain visible in the Tracker but default to muted N/A for every character. A character owner can right-click that character’s cell to opt in only that character for completion calculations and Share Bounties; everyone else stays N/A. The optional checkbox in Dungeon Registration adds the task to this same list immediately. Daily tasks remain outside weekly completion math. Existing marked/completed cells are preserved.</p>
+    <div class="actions"><button class="btn" type="button" id="refresh-extra-dungeons">Reload registered dungeon list</button><span class="hint" id="extra-dungeon-count">Loading registered dungeon tasks…</span></div>
+    <div id="extra-dungeon-status" class="status hidden"></div>
+    <div id="extra-dungeon-list" class="extra-dungeon-groups"></div>
+    <div class="actions"><button class="btn primary" type="button" id="save-extra-dungeons">Save Extra Dungeons</button></div>
+    <p class="extra-dungeon-footnote">Only administrators can edit this list. This is the single shared source for default N/A/exclusion behavior. Saving updates the same policy used by Dungeon Registration and applies to every member after their next shared-data refresh.</p>
+  </section>
+  <section class="card" id="activity-reference-panel">
+    <h2>6. Dungeon Entries, Drops &amp; Rewards</h2>
+    <p>The activity reference editor has been merged into Dungeon Registration. Register a task first, then select it in the same panel to edit entry counts, milestones, party size, run time, service availability, materials and notable drops, weekly rewards, and Activity Insights recommendations. This keeps dungeon names and details linked instead of maintaining two separate name lists.</p>
+    <div class="actions"><a class="btn primary" href="/#dungeons" target="_blank" rel="noopener">Open Dungeon Registration &amp; Details</a></div>
+    <p class="hint">Existing activity profiles are preserved and remain linked by their names and aliases. Newly registered tasks automatically receive a blank details profile. No old reward or drop notes are deleted.</p>
+  </section>
+  <section class="card">
+    <h2>7. Move the old guild record from JSONBin to D1</h2><p>Run this once, from an administrator session, to copy the existing tracker and revision journal into Cloudflare D1. The target records are the private IDs used by the new Pantheon backend. This leaves the old JSONBin records untouched as a backup.</p>
+    <form id="migration-form"><div class="grid"><label class="field">Existing main JSONBin ID<input id="old-bin-id" autocomplete="off" placeholder="Existing tracker Bin ID" required></label><label class="field">Existing JSONBin Master Key<input id="old-bin-key" type="password" autocomplete="off" placeholder="Used for this import only" required></label></div><label class="checkbox-line"><input type="checkbox" id="confirm-migration" required><span>I understand this imports the selected main record into Pantheon D1 and overwrites the new Pantheon main record if it already exists.</span></label><div class="actions"><button class="btn primary" type="submit">Import main record and revision journal</button></div></form>
+    <div id="migration-status" class="status hidden"></div>
+  </section>
+  <section class="card">
+    <h2>8. Initialize an empty database instead</h2><p>Use this only if there is no JSONBin data to migrate. It creates a clean, empty tracker record. It will not overwrite an existing main record.</p><div class="actions"><button class="btn danger" type="button" id="initialize-empty">Initialize empty tracker</button></div><div id="initialize-status" class="status hidden"></div>
+  </section>
+</div>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+let adminSessionState = null;
+let ownerAuditSnapshot = null;
+let extraDungeonCategories = [];
+let extraDungeonSelection = new Set();
+const ADMIN_JOBS = ["Adept", "Physician", "Gear Master", "Shooting Star", "Sniper", "Artillery", "Wind Walker", "Tempest", "Light Fury", "Abyss Walker", "Raven", "Ripper", "Saint", "Inquisitor", "Crusader", "Guardian", "Spirit Dancer", "Blade Dancer", "Dark Summoner", "Soul Eater", "Saleana", "Elestra", "Majesty", "Smasher", "Gladiator", "Moonlord", "Barbarian", "Destroyer", "Dark Avenger"];
+let adminCharacterMembers = [];
+
+function escapeHtml(value){return String(value??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));}
+function characterJobOptions(selected=''){
+  const current=String(selected||'');
+  let html='<option value="">Choose class / job</option>';
+  if(current&&!ADMIN_JOBS.includes(current))html+=`<option value="${escapeHtml(current)}" selected>${escapeHtml(current)} (legacy)</option>`;
+  return html+ADMIN_JOBS.map(job=>`<option value="${escapeHtml(job)}" ${job===current?'selected':''}>${escapeHtml(job)}</option>`).join('');
+}
+function adminCharacterRow(profile={},memberId=''){
+  return `<div class="admin-character-row" data-admin-character-row>
+    <label class="field">IGN<input data-admin-ign maxlength="40" value="${escapeHtml(profile.name||'')}" placeholder="In-game name"></label>
+    <label class="field">Class / Job<select data-admin-job>${characterJobOptions(profile.job||'')}</select></label>
+    <label class="admin-main-choice"><input type="radio" name="admin-main-${escapeHtml(memberId)}" data-admin-main ${profile.isMain?'checked':''}> Main</label>
+    <span class="admin-track-choice" style="color:var(--good);font-weight:800">TRACKING</span>
+    <button class="admin-remove-character" type="button" data-remove-admin-character aria-label="Remove character">×</button>
+  </div>`;
+}
+function renderCharacterAdmin(){
+  const list=$('character-admin-list');
+  $('character-admin-count').textContent=`${adminCharacterMembers.length} member records`;
+  if(!adminCharacterMembers.length){list.innerHTML='<div class="character-admin-empty">No member registrations are in the shared record yet.</div>';return;}
+  list.innerHTML=adminCharacterMembers.map(member=>`<article class="character-owner-card" data-admin-owner-card="${escapeHtml(member.id)}">
+    <div class="character-owner-head"><div><h3>${escapeHtml(member.name)}</h3><small>${(member.characterProfiles||[]).length} registered character(s) · owner ID: ${escapeHtml(member.id)}</small></div><div class="actions" style="margin:0"><button class="btn" type="button" data-add-admin-character>＋ Add character</button><button class="btn primary" type="button" data-save-admin-characters>Save registration</button></div></div>
+    <div class="admin-character-rows" data-admin-character-rows>${(member.characterProfiles||[]).map(profile=>adminCharacterRow(profile,member.id)).join('')}</div>
+  </article>`).join('');
+}
+async function refreshCharacterAdmin(){
+  try{const data=await api('/api/admin/characters');adminCharacterMembers=Array.isArray(data.members)?data.members:[];renderCharacterAdmin();setStatus('character-admin-status','Character registrations loaded. Changes are saved directly to the shared guild record.','ok');}
+  catch(error){setStatus('character-admin-status',error.message,'error');}
+}
+
+function ownerAuditBadgeClass(code){
+  if(code==='linked'||code==='no-characters')return 'good';
+  if(code==='owner-index-out-of-date')return 'warn';
+  return 'bad';
+}
+function renderOwnerAudit(data){
+  ownerAuditSnapshot=data;
+  const counts=data.counts||{};
+  const summary=$('owner-audit-summary');
+  const stats=[
+    ['Members',counts.memberCount||0],
+    ['Registered characters',counts.characterCount||0],
+    ['Verified owner links',counts.linkedCharacters||0],
+    ['Unlinked characters',counts.unlinkedCharacterCount||0],
+    ['Archived account links',counts.archivedAccountLinkCount||0],
+    ['Archived characters still tracked',counts.archivedCharacterCount||0],
+    ['Owners without Discord confirmation',counts.ownersMissingDiscord||0],
+    ['Accounts not enabled',counts.ownersWithUnapprovedDiscord||0],
+    ['Duplicate Discord IDs',counts.duplicateDiscordIdCount||0],
+    ['Duplicate character IGNs',counts.duplicateCharacterNameCount||0],
+    ['Admin identity on wrong owner',counts.bootstrapIdentityOnWrongOwner||0],
+    ['Personal-owner ID mismatch',counts.bootstrapPersonalOwnerMismatch||0],
+    ['Stale ownership index',counts.ownersWithStaleIndex||0],
+    ['Legacy orphan characters',counts.legacyOrphanCharacterCount||0]
+  ];
+  summary.innerHTML=stats.map(([label,value])=>`<div class="owner-audit-stat"><strong>${Number(value)||0}</strong><small>${escapeHtml(label)}</small></div>`).join('');
+  const repairButton=$('repair-bootstrap-owner-links');
+  const personalName=String(data.bootstrapPersonalOwnerName||adminSessionState?.personalOwnerName||'Cho').trim().toLocaleLowerCase();
+  const personalMember=(data.members||[]).find(item=>String(item.memberName||'').trim().toLocaleLowerCase()===personalName);
+  const bootstrapId=String(data.bootstrapDiscordId||adminSessionState?.discordId||'');
+  const bootstrapLinkedElsewhere=(data.members||[]).some(item=>String(item.discordId||'')===bootstrapId&&String(item.memberId||'')!==String(personalMember?.memberId||''));
+  const personalOwnerHasDifferentId=!!String(personalMember?.discordId||'') && String(personalMember.discordId)!==bootstrapId;
+  const ownIdentityNeedsRepair=adminSessionState?.isBootstrapAdmin===true && !!personalMember && !personalOwnerHasDifferentId && String(personalMember.discordId||'')!==bootstrapId && (bootstrapLinkedElsewhere || !personalMember.discordId);
+  if(repairButton)repairButton.hidden=!ownIdentityNeedsRepair;
+  const list=$('owner-audit-list');
+  const members=[...(data.members||[])].sort((a,b)=>{
+    const rank=member=>member.issueCode==='linked'?3:member.issueCode==='owner-index-out-of-date'?2:0;
+    return rank(a)-rank(b)||String(a.memberName).localeCompare(String(b.memberName));
+  });
+  if(!members.length) list.innerHTML='<div class="owner-audit-issues">No active Member Roster account links need review.</div>';
+  else list.innerHTML=members.map(member=>{
+    const discordText=member.discordId?`${escapeHtml(member.discordId)}${member.discordLabel?` · ${escapeHtml(member.discordLabel)}`:''}`:'No confirmed Discord ID';
+    const chars=(member.characters||[]).map(character=>`<span class="owner-audit-character">${escapeHtml(character.name)}<small>${escapeHtml(character.job||'Class not set')} · <b style="color:var(--good)">TRACKING</b></small></span>`).join('')||'<span class="owner-audit-detail">No characters registered</span>';
+    const duplicateNames=(member.duplicateCharacterNames||[]).map(item=>`${escapeHtml(item.name)} also appears under ${(item.owners||[]).filter(owner=>owner.memberId!==member.memberId).map(owner=>escapeHtml(owner.name)).join(', ')}`).join('; ');
+    const indexDetail=(member.indexProblems||[]).length?`Index mismatch: ${member.indexProblems.map(escapeHtml).join(', ')}`:'';
+    let action='';
+    if(member.characterCount>0){
+      const options=(member.linkOptions||[]).map(account=>`<option value="${escapeHtml(account.discordId)}" ${(member.suggestedDiscordId===account.discordId || member.discordId===account.discordId)?'selected':''}>${escapeHtml(account.label||account.discordId)} · ${escapeHtml(account.discordId)}${account.role==='admin'?' · ADMIN':''}</option>`).join('');
+      const bootstrapNote=member.isBootstrapPersonalOwner?'<div class="owner-audit-detail">This is the protected Admin personal-owner identity. Keep it linked to the configured bootstrap Discord account.</div>':'';
+      const linkLabel=member.discordId?'Change linked account':'Link approved account';
+      const clearButton=member.discordId && !member.isBootstrapPersonalOwner
+        ? `<button class="btn danger" type="button" data-owner-clear="${escapeHtml(member.memberId)}" data-owner-name="${escapeHtml(member.memberName)}" data-owner-discord="${escapeHtml(member.discordId)}">Clear link</button>`
+        : '';
+      const emptyOptions=options?'':`<div class="owner-audit-detail">No unassigned enabled Discord account is available. Add or enable the correct account above, or clear its duplicate link from the incorrect roster entry first.</div>`;
+      action=`<div class="owner-audit-controls"><select data-owner-discord-select="${escapeHtml(member.memberId)}"><option value="">Choose an enabled Discord account…</option>${options}</select><button class="btn primary" type="button" data-owner-link="${escapeHtml(member.memberId)}" data-owner-name="${escapeHtml(member.memberName)}" ${options?'':'disabled'}>${linkLabel}</button>${clearButton}</div>${emptyOptions}${bootstrapNote}`;
+    }
+    if(!member.isBootstrapPersonalOwner && ['missing-discord-confirmation','discord-account-not-enabled'].includes(member.issueCode)) {
+      const archivedId=member.discordId?` data-owner-discord="${escapeHtml(member.discordId)}"`:'';
+      action+=`<div class="owner-audit-controls"><button class="btn" type="button" data-owner-archive="${escapeHtml(member.memberId)}" data-owner-name="${escapeHtml(member.memberName)}"${archivedId}>Archive account link</button><span class="owner-audit-detail">For former members only. This hides the unresolved account-link warning; it does not remove this member or their characters.</span></div>`;
+    }
+    if(member.issueCode==='owner-index-out-of-date') action+='<div class="owner-audit-detail">The Discord link is saved, but the player ownership index is out of date. Use “Rebuild ownership index” above; no character progress is changed.</div>';
+    if(member.issueCode==='duplicate-discord-link') action+='<div class="owner-audit-detail">This Discord ID is attached to more than one roster owner. Assign the correct unique account to each person, then refresh the audit.</div>';
+    if(member.issueCode==='duplicate-character-ign') action+='<div class="owner-audit-detail">Resolve the duplicated IGN in the Character Registrations section. Do not use account linking to move a character between owners.</div>';
+    const duplicateIgnGuidance=duplicateNames?'<div class="owner-audit-detail">Keep each duplicated IGN only under its actual owner. In section 3, remove the duplicate registration from the incorrect owner, then rebuild the ownership index. Existing task cells remain attached to the retained IGN; do not rename the character as a shortcut.</div>':'';
+    return `<article class="owner-audit-card"><div class="owner-audit-head"><div><div class="owner-audit-name">${escapeHtml(member.memberName)}</div><div class="owner-audit-meta">Member ID: ${escapeHtml(member.memberId)} · ${member.characterCount} registered · ${member.trackerCharacterCount} tracked automatically</div><div class="owner-audit-meta">${discordText}</div></div><span class="owner-audit-badge ${ownerAuditBadgeClass(member.issueCode)}">${escapeHtml(member.issueLabel)}</span></div><div class="owner-audit-characters">${chars}</div>${duplicateNames?`<div class="owner-audit-issues">Duplicate IGN: ${duplicateNames}</div>`:''}${duplicateIgnGuidance}${indexDetail?`<div class="owner-audit-issues">${indexDetail}</div>`:''}${action}</article>`;
+  }).join('');
+  const archived=Array.isArray(data.archivedMembers)?data.archivedMembers:[];
+  const archivedCount=$('owner-audit-archived-count');
+  const archivedList=$('owner-audit-archived-list');
+  if(archivedCount)archivedCount.textContent=String(archived.length);
+  if(archivedList)archivedList.innerHTML=archived.length?archived.map(member=>{
+    const date=member.discordLinkArchivedAt?new Date(Number(member.discordLinkArchivedAt)).toLocaleString():'Date unavailable';
+    const link=member.discordId?` · retained link ${escapeHtml(member.discordId)}`:'';
+    return `<div class="owner-audit-archived-row"><div><strong>${escapeHtml(member.memberName)}</strong><small>${Number(member.characterCount)||0} registered character(s) remain tracked · archived ${escapeHtml(date)}${link}</small></div><button class="btn" type="button" data-owner-restore="${escapeHtml(member.memberId)}" data-owner-name="${escapeHtml(member.memberName)}">Restore to audit</button></div>`;
+  }).join(''):'<div class="owner-audit-detail">No account links have been archived.</div>';
+}
+async function refreshOwnerAudit(){
+  try{
+    const data=await api('/api/admin/character-storage/owners');
+    renderOwnerAudit(data);
+    const counts=data.counts||{};
+    const unresolved=Number(counts.unlinkedCharacterCount)||0;
+    const archived=Number(counts.archivedAccountLinkCount)||0;
+    setStatus('owner-audit-status',unresolved?`Audit complete: ${unresolved} active character record(s) still need a verified Discord owner. ${archived} former-member account link(s) archived. No character progress was changed.`:`Audit complete: no active unlinked-account warnings. ${archived} former-member account link(s) archived.`,unresolved?'':'ok');
+  }catch(error){setStatus('owner-audit-status',error.message,'error');}
+}
+async function postOwnerAuditAction(body){
+  return api('/api/admin/character-storage/owners',{method:'POST',headers:{'Content-Type':'application/json','X-Pantheon-Admin-Mode':'1'},body:JSON.stringify({...body,confirm:true})});
+}
+$('owner-audit-list')?.addEventListener('click',async event=>{
+  const linkButton=event.target.closest('[data-owner-link]');
+  const clearButton=event.target.closest('[data-owner-clear]');
+  const archiveButton=event.target.closest('[data-owner-archive]');
+  if(archiveButton){
+    const memberId=archiveButton.dataset.ownerArchive,memberName=archiveButton.dataset.ownerName;
+    if(!confirm(`Archive the Discord account-link warning for ${memberName}? This is intended for a former member with no active Discord account. The Member Roster entry, registered characters, Tracker visibility, ownership records, and all saved task/timing history will remain unchanged. You can restore this entry later.`))return;
+    archiveButton.disabled=true;
+    try{const result=await postOwnerAuditAction({action:'archive-link',memberId});setStatus('owner-audit-status',`Archived the account-link warning for ${memberName}. ${result.characterCount||0} registered character(s) remain tracked; task and timing history were not changed.`,'ok');await refreshOwnerAudit();}
+    catch(error){setStatus('owner-audit-status',error.message,'error');}
+    finally{archiveButton.disabled=false;}
+    return;
+  }
+  if(linkButton){
+    const memberId=linkButton.dataset.ownerLink,memberName=linkButton.dataset.ownerName;
+    const select=$(`owner-audit-list`).querySelector(`[data-owner-discord-select="${CSS.escape(memberId)}"]`);
+    const discordId=select?.value||'';
+    if(!discordId)return setStatus('owner-audit-status','Choose an enabled Discord account first.','error');
+    const account=ownerAuditSnapshot?.enabledAccounts?.find(item=>item.discordId===discordId);
+    const existingDiscordId=String(ownerAuditSnapshot?.members?.find(item=>item.memberId===memberId)?.discordId||'');
+    const replaces=existingDiscordId && existingDiscordId!==discordId?` This replaces the current Discord ID ${existingDiscordId} for this member.`:'';
+    if(!confirm(`Assign ${account?.label||discordId} (${discordId}) to Member Roster owner ${memberName}? This account will be able to edit only this owner's registered characters.${replaces} Character registrations and saved progress will not be moved or deleted.`))return;
+    linkButton.disabled=true;
+    try{await postOwnerAuditAction({action:'link',memberId,discordId});setStatus('owner-audit-status',`Discord account linked to ${memberName}. Character progress was preserved.`,'ok');await refreshOwnerAudit();await refreshCharacterAdmin();}
+    catch(error){setStatus('owner-audit-status',error.message,'error');}
+    finally{linkButton.disabled=false;}
+    return;
+  }
+  if(clearButton){
+    const memberId=clearButton.dataset.ownerClear,memberName=clearButton.dataset.ownerName;
+    const currentDiscordId=String(clearButton.dataset.ownerDiscord||'');
+    if(!confirm(`Remove the Discord account link from ${memberName}? That account will no longer be able to edit this member's characters. The member, registered characters, and all saved task progress will remain. You can link another approved account at any time.`))return;
+    clearButton.disabled=true;
+    try{await postOwnerAuditAction({action:'clear-link',memberId,expectedDiscordId:currentDiscordId});setStatus('owner-audit-status',`Discord link cleared for ${memberName}. Its character data and progress remain intact.`,'ok');await refreshOwnerAudit();await refreshCharacterAdmin();}
+    catch(error){setStatus('owner-audit-status',error.message,'error');}
+    finally{clearButton.disabled=false;}
+  }
+});
+$('owner-audit-archived-list')?.addEventListener('click',async event=>{
+  const button=event.target.closest('[data-owner-restore]');if(!button)return;
+  const memberId=button.dataset.ownerRestore,memberName=button.dataset.ownerName;
+  if(!confirm(`Restore ${memberName} to the active account-link audit? Its existing Discord link status will be reviewed again. No character registrations or progress will be changed.`))return;
+  button.disabled=true;
+  try{await postOwnerAuditAction({action:'restore-link',memberId});setStatus('owner-audit-status',`Restored ${memberName} to the active account-link audit.`,'ok');await refreshOwnerAudit();}
+  catch(error){setStatus('owner-audit-status',error.message,'error');}
+  finally{button.disabled=false;}
+});
+$('track-all-registered')?.addEventListener('click',async event=>{
+  const button=event.currentTarget;
+  if(!confirm('Include EVERY character currently registered in Member Roster in Tracker? This will restore Tracker visibility for registered characters, including any task progress and completion history already saved in cloud storage. Existing character cells, notes, and timing history will not be reset or deleted. Characters will remain tracked automatically unless removed from Member Roster.'))return;
+  button.disabled=true;
+  try{
+    const result=await postOwnerAuditAction({action:'track-all-registered'});
+    setStatus('owner-audit-status',`Tracking enabled for ${result.characterCount||0} registered characters across ${result.memberCount||0} members. ${result.previouslyUntracked||0} previously untracked character(s) restored. ${result.historyPreserved?'Existing cloud task cells and timing history were preserved.':''}`,'ok');
+    await refreshOwnerAudit();await refreshCharacterAdmin();
+  }catch(error){setStatus('owner-audit-status',error.message,'error');}
+  finally{button.disabled=false;}
+});
+$('refresh-owner-audit')?.addEventListener('click',refreshOwnerAudit);
+$('refresh-owner-index')?.addEventListener('click',async event=>{
+  const button=event.currentTarget;
+  if(!confirm('Rebuild the player ownership index from the current Member Roster? This does not change or delete character progress.'))return;
+  button.disabled=true;
+  try{const result=await postOwnerAuditAction({action:'refresh-index'});setStatus('owner-audit-status',`Ownership index rebuilt: ${result.characterCount||0} characters checked.`, 'ok');await refreshOwnerAudit();}
+  catch(error){setStatus('owner-audit-status',error.message,'error');}
+  finally{button.disabled=false;}
+});
+$('repair-bootstrap-owner-links')?.addEventListener('click',async event=>{
+  if(!confirm(`Keep your Discord Admin identity linked only to ${adminSessionState?.personalOwnerName||'Cho'} and remove duplicate links from other roster entries? Their characters and progress will remain intact.`))return;
+  const button=event.currentTarget;button.disabled=true;
+  try{const result=await postOwnerAuditAction({action:'repair-bootstrap-admin-links'});setStatus('owner-audit-status',result.changed?'Your Admin / Personal identity link has been normalized.':'Your Admin / Personal identity link is already correct.','ok');await refreshOwnerAudit();}
+  catch(error){setStatus('owner-audit-status',error.message,'error');}
+  finally{button.disabled=false;}
+});
+function collectAdminCharacters(card){
+  const rows=[...card.querySelectorAll('[data-admin-character-row]')];
+  return rows.map(row=>({name:row.querySelector('[data-admin-ign]')?.value.trim()||'',job:row.querySelector('[data-admin-job]')?.value||'',isMain:!!row.querySelector('[data-admin-main]')?.checked,trackerEnabled:true})).filter(profile=>profile.name);
+}
+$('character-admin-list')?.addEventListener('click',async event=>{
+  const card=event.target.closest('[data-admin-owner-card]');if(!card)return;
+  if(event.target.closest('[data-add-admin-character]')){card.querySelector('[data-admin-character-rows]').insertAdjacentHTML('beforeend',adminCharacterRow({},card.dataset.adminOwnerCard));return;}
+  if(event.target.closest('[data-remove-admin-character]')){event.target.closest('[data-admin-character-row]')?.remove();return;}
+  if(event.target.closest('[data-save-admin-characters]')){
+    const button=event.target.closest('[data-save-admin-characters]');button.disabled=true;
+    try{
+      const profiles=collectAdminCharacters(card);
+      if(profiles.some(profile=>!profile.job))throw new Error('Every character needs a Class / Job.');
+      if(profiles.length&&profiles.filter(profile=>profile.isMain).length!==1)throw new Error('Choose exactly one Main character for this member.');
+      const duplicate=profiles.find((p,i)=>profiles.findIndex(q=>q.name.toLocaleLowerCase()===p.name.toLocaleLowerCase())!==i);if(duplicate)throw new Error(`Duplicate IGN: ${duplicate.name}.`);
+      const data=await api('/api/admin/characters',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({memberId:card.dataset.adminOwnerCard,characterProfiles:profiles})});
+      adminCharacterMembers=Array.isArray(data.members)?data.members:adminCharacterMembers;renderCharacterAdmin();setStatus('character-admin-status',`Saved ${data.memberName}'s character registration. If the Main designation or character details changed, the member will be asked to confirm them at the next login.`,'ok');await refreshOwnerAudit();
+    }catch(error){setStatus('character-admin-status',error.message,'error');}finally{button.disabled=false;}
+  }
+});
+$('refresh-character-list')?.addEventListener('click',refreshCharacterAdmin);
+let extraDungeonDraftDirty=false;
+function renderExtraDungeons(){
+  const list=$('extra-dungeon-list');if(!list)return;
+  const available=extraDungeonCategories.reduce((sum,category)=>sum+(category.tasks||[]).length,0);
+  $('extra-dungeon-count').textContent=`${available} server-registered dungeon task(s) in ${extraDungeonCategories.length} categories · ${extraDungeonSelection.size} tagged as Extra Dungeons`;
+  if(!extraDungeonCategories.length){list.innerHTML='<div class="owner-audit-issues">No dungeon tasks are currently registered. Add them in Dungeon Registration first.</div>';return;}
+  list.innerHTML=extraDungeonCategories.map(category=>`<section class="extra-dungeon-group"><div class="extra-dungeon-group-head"><strong>${escapeHtml(category.name)}</strong><small>${escapeHtml(category.group || 'Weeklies')}</small></div><div class="extra-dungeon-options">${category.tasks.map(task=>`<label class="extra-dungeon-option"><input type="checkbox" data-extra-dungeon-task value="${escapeHtml(task)}" ${extraDungeonSelection.has(task.toLocaleLowerCase())?'checked':''}><span>${escapeHtml(task)}</span></label>`).join('')}</div></section>`).join('');
+}
+async function refreshExtraDungeons({quiet=false,force=false}={}){
+  if(extraDungeonDraftDirty&&!force)return;
+  try{
+    const data=await api('/api/admin/extra-dungeons');
+    const nextCategories=Array.isArray(data.categories)?data.categories:[];
+    const nextSelection=new Set((Array.isArray(data.extraDungeonTasks)?data.extraDungeonTasks:[]).map(value=>String(value||'').trim().toLocaleLowerCase()).filter(Boolean));
+    const changed=JSON.stringify(nextCategories)!==JSON.stringify(extraDungeonCategories)||JSON.stringify([...nextSelection].sort())!==JSON.stringify([...extraDungeonSelection].sort());
+    if(changed||!quiet){extraDungeonCategories=nextCategories;extraDungeonSelection=nextSelection;renderExtraDungeons();}
+    if(!quiet){
+      const stamp=Number(data.categoriesUpdatedAt)||0;
+      const when=stamp?new Date(stamp).toLocaleString():'timestamp unavailable';
+      setStatus('extra-dungeon-status',`Loaded ${Number(data.taskCount)||0} dungeon task(s) from shared record ${data.sourceRecordId||'pantheon-main'} · categories last saved ${when}.`,'ok');
+    }
+  }catch(error){if(!quiet)setStatus('extra-dungeon-status',error.message,'error');}
+}
+async function saveExtraDungeons(){
+  const button=$('save-extra-dungeons');if(!button)return;
+  const selected=[...document.querySelectorAll('[data-extra-dungeon-task]:checked')].map(input=>input.value);
+  button.disabled=true;
+  try{
+    const data=await api('/api/admin/extra-dungeons',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({extraDungeonTasks:selected})});
+    extraDungeonSelection=new Set((data.extraDungeonTasks||[]).map(value=>String(value||'').toLocaleLowerCase()));
+    extraDungeonDraftDirty=false;
+    renderExtraDungeons();
+    setStatus('extra-dungeon-status',`Saved ${extraDungeonSelection.size} task(s) as default N/A. Each character can opt in independently by right-clicking that task's cell; other characters remain excluded.`,'ok');
+  }catch(error){setStatus('extra-dungeon-status',error.message,'error');}
+  finally{button.disabled=false;}
+}
+$('refresh-extra-dungeons')?.addEventListener('click',()=>{extraDungeonDraftDirty=false;refreshExtraDungeons({force:true});});
+$('extra-dungeon-list')?.addEventListener('change',()=>{extraDungeonDraftDirty=true;const selected=document.querySelectorAll('[data-extra-dungeon-task]:checked').length;$('extra-dungeon-count').textContent=`${extraDungeonCategories.reduce((sum,category)=>sum+(category.tasks||[]).length,0)} registered dungeon task(s) available · ${selected} tagged as Extra Dungeons`;});
+$('save-extra-dungeons')?.addEventListener('click',saveExtraDungeons);
+// A second Pantheon tab may add a dungeon. Refresh this admin list automatically while visible,
+// but never overwrite an administrator's unsaved checkbox selections.
+setInterval(()=>{if(adminSessionState && document.visibilityState==='visible')refreshExtraDungeons({quiet:true});},10000);
+document.addEventListener('visibilitychange',()=>{if(adminSessionState && document.visibilityState==='visible')refreshExtraDungeons({quiet:true});});
+window.addEventListener('focus',()=>{if(adminSessionState)refreshExtraDungeons({quiet:true});});
+function setStatus(id, text, kind=''){const el=$(id);el.textContent=text;el.className='status'+(kind?' '+kind:'');el.classList.remove('hidden');}
+async function api(url, options={}){const response=await fetch(url,{credentials:'same-origin',cache:'no-store',...options,headers:{...(options.headers||{})}});const data=await response.json().catch(()=>({}));if(!response.ok)throw new Error(data.error||data.message||`Request failed (${response.status})`);return data;}
+async function requireAdmin(){try{const state=await api('/api/session');if(!state.authenticated){setStatus('auth-status','You are not signed in. Go back to Pantheon and sign in with an approved Discord account.','error');return false;}if(state.user?.role!=='admin'){setStatus('auth-status','This page is restricted to Pantheon administrators.','error');return false;}adminSessionState=state.user;setStatus('auth-status',`Administrator verified: ${state.user.username}`,'ok');$('admin-content').classList.remove('hidden');await refreshAllowlist();await refreshCharacterAdmin();await refreshOwnerAudit();await refreshExtraDungeons();return true;}catch(error){setStatus('auth-status',`Admin service is not ready: ${error.message}`,'error');return false;}}
+async function refreshAllowlist(){try{const data=await api('/api/admin/allowlist');const list=$('allowlist-list');list.replaceChildren();if(!data.users?.length){list.textContent='No approved accounts yet.';return;}for(const user of data.users){const row=document.createElement('div');row.className='person';const info=document.createElement('div');const name=document.createElement('strong');name.textContent=user.label||user.discord_id;const meta=document.createElement('small');meta.textContent=`${user.discord_id} · ${user.enabled?'Enabled':'Disabled'} · added by ${user.created_by||'system'}`;info.append(name,meta);const right=document.createElement('div');right.style.display='flex';right.style.alignItems='center';right.style.gap='7px';const badge=document.createElement('span');badge.className='badge';badge.textContent=user.role==='admin'?'ADMIN':'MEMBER';right.append(badge);if(user.enabled && user.role!=='admin'){const button=document.createElement('button');button.className='btn danger';button.type='button';button.textContent='Revoke';button.addEventListener('click',async()=>{if(!confirm(`Revoke access for ${user.label||user.discord_id}?`))return;try{await api('/api/admin/allowlist?discordId='+encodeURIComponent(user.discord_id),{method:'DELETE'});setStatus('allowlist-status',`Access revoked for ${user.discord_id}.`,'ok');await refreshAllowlist();await refreshOwnerAudit();}catch(error){setStatus('allowlist-status',error.message,'error');}});right.append(button);}row.append(info,right);list.append(row);}}catch(error){setStatus('allowlist-status',error.message,'error');}}
+$('allowlist-form').addEventListener('submit',async event=>{event.preventDefault();const button=event.submitter;button.disabled=true;try{const data=await api('/api/admin/allowlist',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({discordId:$('discord-id').value.trim(),label:$('discord-label').value.trim()})});setStatus('allowlist-status',`Approved Discord account ${data.discordId}.`,'ok');$('allowlist-form').reset();await refreshAllowlist();await refreshOwnerAudit();}catch(error){setStatus('allowlist-status',error.message,'error');}finally{button.disabled=false;}});
+$('refresh-list').addEventListener('click',refreshAllowlist);
+function revisionIdFromRecord(record){return String(record?.settings?.versionControl?.revisionBinId||record?.payload?.['~j']?.['~A']?.['~I']||'').trim();}
+$('migration-form').addEventListener('submit',async event=>{event.preventDefault();const button=event.submitter;button.disabled=true;setStatus('migration-status','Reading the source main record from JSONBin…');const sourceMainBinId=$('old-bin-id').value.trim();const key=$('old-bin-key').value.trim();try{const base='https://api.jsonbin.io/v3/b/';const response=await fetch(base+encodeURIComponent(sourceMainBinId)+'/latest',{headers:{'X-Master-Key':key},cache:'no-store'});const payload=await response.json().catch(()=>({}));if(!response.ok)throw new Error(payload.message||`JSONBin main record read failed (${response.status})`);const mainRecord=payload.record;if(!mainRecord||typeof mainRecord!=='object')throw new Error('The main record did not contain a valid record object.');const sourceRevisionBinId=revisionIdFromRecord(mainRecord);let revisionRecord=null;if(sourceRevisionBinId){setStatus('migration-status','Reading the separate revision journal from JSONBin…');const revisionResponse=await fetch(base+encodeURIComponent(sourceRevisionBinId)+'/latest',{headers:{'X-Master-Key':key},cache:'no-store'});const revisionPayload=await revisionResponse.json().catch(()=>({}));if(!revisionResponse.ok)throw new Error(`Revision journal read failed (${revisionResponse.status}). No data was imported. ${revisionPayload.message||''}`);revisionRecord=revisionPayload.record;if(!revisionRecord||typeof revisionRecord!=='object')throw new Error('The revision journal response was invalid; no data was imported.');}setStatus('migration-status','Importing records into D1…');const result=await api('/api/admin/migrate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({sourceMainBinId,sourceRevisionBinId,mainRecord,revisionRecord})});$('old-bin-key').value='';setStatus('migration-status',`Migration complete. Main record copied to ${result.mainRecordId}.${result.revisionRecordId?` Revision journal copied to ${result.revisionRecordId}.`:''} The original JSONBin records were not changed. Go back to Pantheon and reload to sync from D1.`,'ok');}catch(error){setStatus('migration-status',`Import failed: ${error.message}`,'error');}finally{button.disabled=false;}});
+$('initialize-empty').addEventListener('click',async()=>{if(!confirm('Initialize a clean empty Pantheon D1 tracker? This will fail safely if a main record already exists.'))return;const button=$('initialize-empty');button.disabled=true;try{await api('/api/admin/initialize',{method:'POST'});setStatus('initialize-status','Empty Pantheon D1 tracker initialized. Go back to Pantheon and reload.','ok');}catch(error){setStatus('initialize-status',error.message,'error');}finally{button.disabled=false;}});
+requireAdmin();
+</script>
+
+<script>(function(){const KEY='pantheon-theme-choice-v1',THEMES=['light','dark','eye-comfort','pastel'];function apply(value,save){const theme=THEMES.includes(value)?value:'dark';document.documentElement.setAttribute('data-pantheon-theme',theme);document.querySelectorAll('[data-pantheon-theme-select]').forEach(s=>s.value=theme);if(save){try{localStorage.setItem(KEY,theme)}catch(_){}}}document.querySelectorAll('[data-pantheon-theme-select]').forEach(s=>s.addEventListener('change',()=>apply(s.value,true)));apply((()=>{try{return localStorage.getItem(KEY)||'dark'}catch(_){return'dark'}})(),false)})();</script>
+
+</body>
+</html>
