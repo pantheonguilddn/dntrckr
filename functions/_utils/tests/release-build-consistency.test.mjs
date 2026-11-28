@@ -8,12 +8,17 @@ const root = resolve(here, '../../..');
 const index = readFileSync(resolve(root, 'index.html'), 'utf8');
 const manifest = JSON.parse(readFileSync(resolve(root, 'version.json'), 'utf8'));
 
-assert.match(index, /<title>Pantheon Tools v1\.6\.9-r68<\/title>/, 'document title matches r68');
-assert.match(index, /PANTHEON_TOOLS_VERSION = 'v1\.6\.9-r68'/, 'release modal marker matches r68');
-assert.match(index, /CURRENT_BUILD = '1\.6\.9-r68'/, 'auto-refresh marker matches r68');
-assert.equal(manifest.build, '1.6.9-r68', 'manifest build matches r68');
-assert.equal(manifest.version, 'v1.6.9-r68', 'manifest display version matches r68');
+const title = index.match(/<title>Pantheon Tools (v\d+\.\d+\.\d+-r\d+)<\/title>/)?.[1];
+const appVersion = index.match(/PANTHEON_TOOLS_VERSION = '(v\d+\.\d+\.\d+-r\d+)'/)?.[1];
+
+assert.ok(title, 'document title contains a parseable release version');
+assert.ok(appVersion, 'application release marker exists');
+assert.equal(title, manifest.version, 'document title matches manifest display version');
+assert.equal(appVersion, manifest.version, 'application marker matches manifest display version');
+assert.equal(manifest.build, manifest.version.replace(/^v/, ''), 'manifest build and display version agree');
+assert.match(index, /const CURRENT_BUILD = typeof PANTHEON_TOOLS_VERSION === 'string' \? PANTHEON_TOOLS_VERSION\.replace\(\/\^v\/, ''\) : '';/, 'auto-refresh version derives from the app marker instead of a duplicated literal');
+assert.doesNotMatch(index, /const CURRENT_BUILD = ['"]/,'auto-refresh marker must not duplicate a hard-coded release string');
 assert.match(index, /requestedReloadBuild/, 'reload loop guard is present');
 assert.match(index, /Automatic reload paused to prevent a refresh loop/, 'stale-edge loop guard notice is present');
 
-console.log('r68 release marker consistency and refresh-loop guard tests passed');
+console.log(`${manifest.version} release marker consistency and single-source refresh tests passed`);
