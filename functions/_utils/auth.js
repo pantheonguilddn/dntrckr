@@ -1,5 +1,12 @@
 const SESSION_COOKIE = '__Host-pantheon_session';
 const STATE_COOKIE = '__Host-pantheon_oauth_state';
+export const SESSION_TTL_SECONDS = 30 * 24 * 60 * 60;
+const SESSION_TTL_MS = SESSION_TTL_SECONDS * 1000;
+const SESSION_RENEW_WINDOW_MS = 14 * 24 * 60 * 60 * 1000;
+
+export function makeSessionCookie(token, maxAgeSeconds = SESSION_TTL_SECONDS) {
+  return `${SESSION_COOKIE}=${token}; Path=/; Max-Age=${Math.max(0, Math.floor(maxAgeSeconds))}; HttpOnly; Secure; SameSite=Lax`;
+}
 
 export function jsonResponse(data, status = 200, extraHeaders = {}) {
   return new Response(JSON.stringify(data), {
@@ -58,6 +65,20 @@ export async function getSession(request, env) {
   if (!row) return null;
   const discordId = String(row.discord_id);
   const isBootstrapAdmin = discordId === String(env.BOOTSTRAP_ADMIN_DISCORD_ID || '').trim();
+  let expiresAt = Number(row.expires_at) || 0;
+  let renewalCookie = '';
+  // Rolling 30-day sessions prevent weekly participants from having to repeat Discord
+  // OAuth each week. Renew only during the last 14 days. A failed renewal never denies
+  // a session that is still valid in D1.
+  if (expiresAt - now <= SESSION_RENEW_WINDOW_MS) {
+    const renewedExpiry = now + SESSION_TTL_MS;
+    try {
+      await env.PANTHEON_DB.prepare('UPDATE sessions SET expires_at = ? WHERE token_hash = ? AND expires_at > ?')
+        .bind(renewedExpiry, tokenHash, now).run();
+      expiresAt = renewedExpiry;
+      renewalCookie = makeSessionCookie(token, SESSION_TTL_SECONDS);
+    } catch (_) { /* Retry renewal on the next request while the existing session remains valid. */ }
+  }
   return {
     discordId,
     username: String(row.username || row.label || 'Discord member'),
@@ -68,7 +89,8 @@ export async function getSession(request, env) {
     // Personal View is Cho by default; the separate UI toggle activates Admin View.
     isBootstrapAdmin,
     personalOwnerName: isBootstrapAdmin ? String(env.BOOTSTRAP_ADMIN_PERSONAL_OWNER_NAME || 'Cho').trim().slice(0, 60) : '',
-    expiresAt: Number(row.expires_at) || 0
+    expiresAt,
+    renewalCookie
   };
 }
 

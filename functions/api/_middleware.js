@@ -8,5 +8,9 @@ export async function onRequest(context) {
   if (!session) return jsonResponse({ error: 'Sign in with an approved Discord account first.' }, 401);
   if (pathname.startsWith('/api/admin/') && session.role !== 'admin') return jsonResponse({ error: 'Administrator access required.' }, 403);
   context.data.session = session;
-  return context.next();
+  const response = await context.next();
+  if (!session.renewalCookie) return response;
+  const headers = new Headers(response.headers);
+  headers.append('Set-Cookie', session.renewalCookie);
+  return new Response(response.body, { status:response.status, statusText:response.statusText, headers });
 }

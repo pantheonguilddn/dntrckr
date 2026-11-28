@@ -121,6 +121,23 @@ CREATE TABLE IF NOT EXISTS character_activity_events (
 CREATE INDEX IF NOT EXISTS idx_character_activity_week ON character_activity_events(week_key);
 CREATE INDEX IF NOT EXISTS idx_character_activity_character_at ON character_activity_events(character_key, at);
 CREATE INDEX IF NOT EXISTS idx_character_activity_at ON character_activity_events(at);
+CREATE TABLE IF NOT EXISTS character_weekly_archives (
+  character_key TEXT NOT NULL,
+  week_key TEXT NOT NULL,
+  completion_rate INTEGER NOT NULL DEFAULT 0,
+  state_codes TEXT NOT NULL DEFAULT '',
+  task_order_json TEXT NOT NULL DEFAULT '[]',
+  created_at INTEGER NOT NULL,
+  PRIMARY KEY (character_key, week_key)
+);
+CREATE INDEX IF NOT EXISTS idx_character_weekly_archives_week ON character_weekly_archives(week_key);
+CREATE TABLE IF NOT EXISTS tracker_system_reset_state (
+  id INTEGER PRIMARY KEY CHECK (id = 1),
+  daily_boundary INTEGER NOT NULL DEFAULT 0,
+  weekly_boundary INTEGER NOT NULL DEFAULT 0,
+  updated_at INTEGER NOT NULL DEFAULT 0
+);
+INSERT OR IGNORE INTO tracker_system_reset_state (id, daily_boundary, weekly_boundary, updated_at) VALUES (1, 0, 0, 0);
 CREATE TABLE IF NOT EXISTS character_activity_meta (id INTEGER PRIMARY KEY CHECK (id = 1), tracking_started_at INTEGER NOT NULL DEFAULT 0);
 
 CREATE TABLE IF NOT EXISTS tracker_storage_changes (

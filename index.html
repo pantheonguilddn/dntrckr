@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Pantheon Tools v1.6.9-r58</title>
+    <title>Pantheon Tools v1.6.9-r61</title>
     <style>
         body {
             font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
@@ -2018,8 +2018,16 @@ body.admin-view-as-active .admin-preview-disable { pointer-events:none !importan
 /* Overview banner and account card share a common height; the event line sits above the image. */
 .overview-dashboard-head-r2 { align-items:stretch !important; gap:12px !important; margin:16px 0 12px !important; }
 .overview-dashboard-head-r2 .overview-header-banner { flex:1 1 540px; width:auto !important; min-width:0; height:104px; min-height:104px !important; max-height:104px; margin:0 !important; padding:7px 10px !important; display:grid !important; grid-template-rows:auto minmax(0,1fr); gap:4px; box-sizing:border-box; }
-.overview-event-notice { min-width:0; color:var(--pt-muted); font-size:.61rem; font-weight:800; line-height:1.25; text-align:center; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-.overview-event-notice.is-event-live { color:var(--pt-positive); }
+.guild-event-announcement{position:sticky;top:74px;z-index:55;display:flex;align-items:center;gap:8px;box-sizing:border-box;width:100%;min-height:31px;margin:0 auto 9px;padding:5px 11px;border:1px solid color-mix(in srgb,var(--pt-positive) 45%,var(--pt-border));border-radius:8px;background:color-mix(in srgb,var(--pt-positive) 13%,var(--pt-surface));color:var(--pt-positive);box-shadow:0 3px 12px rgba(0,0,0,.06);font-size:.67rem;line-height:1.25;overflow:hidden}
+.guild-event-announcement-pulse{width:7px;height:7px;flex:0 0 7px;border-radius:50%;background:var(--pt-positive);box-shadow:0 0 0 3px color-mix(in srgb,var(--pt-positive) 17%,transparent)}
+.guild-event-announcement-label{flex:0 0 auto;font-size:.56rem;font-weight:950;letter-spacing:.1em;white-space:nowrap}
+.guild-event-announcement-message{min-width:0;flex:1 1 auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:750;color:var(--pt-text)}
+.guild-event-announcement.is-upcoming .guild-event-announcement-pulse{opacity:.6;box-shadow:none}
+.guild-event-announcement.is-empty .guild-event-announcement-pulse{opacity:.45;box-shadow:none}
+.guild-event-announcement.is-event-live .guild-event-announcement-label{color:var(--pt-positive)}
+@media(max-width:1180px){.guild-event-announcement{top:112px}}
+@media(max-width:760px){.guild-event-announcement{top:145px;min-height:29px;padding:5px 8px;gap:6px}.guild-event-announcement-label{font-size:.51rem}.guild-event-announcement-message{font-size:.62rem}}
+@media(prefers-reduced-motion:no-preference){.guild-event-announcement-pulse{animation:guildNoticePulse 2.8s ease-in-out infinite}@keyframes guildNoticePulse{0%,100%{opacity:1}50%{opacity:.52}}}
 .overview-dashboard-head-r2 .overview-header-banner .overview-banner { width:100% !important; height:100% !important; min-height:0 !important; max-height:none !important; object-fit:contain !important; margin:0 !important; }
 .overview-banner-fallback[hidden] { display:none !important; }
 .overview-dashboard-head-r2 .overview-header-banner .overview-banner-fallback { width:100%; height:100%; min-height:0; display:flex; align-items:center; justify-content:center; gap:12px; box-sizing:border-box; border:1px solid var(--pt-border); border-radius:8px; background:linear-gradient(120deg,var(--pt-surface-raised),var(--pt-surface-soft)); color:var(--pt-text); }
@@ -4019,7 +4027,6 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
 
     <div class="developer-mode-banner" id="developer-mode-banner" hidden><strong>Developer Mode</strong><span>Click static text to edit · format and font sizes stay intact</span><button type="button" onclick="toggleDeveloperMode()">Turn off</button></div>
     <aside class="online-presence-pane" id="online-presence-pane" hidden aria-label="Guild event notice and member presence">
-        <div class="overview-event-notice online-event-notice" id="overview-event-notice" hidden>Guild events · Check the Tracker for current priorities</div>
         <div class="online-presence-head"><div class="online-presence-head-copy"><span class="online-presence-dot"></span><strong>Guild members</strong><span class="online-presence-count" id="online-presence-count">Checking…</span></div><div class="online-presence-head-actions"><button type="button" id="guild-forum-open" class="guild-forum-open" aria-label="Open Guild Forum" onclick="openGuildForum()"><span>Guild Forum</span></button><button type="button" id="online-presence-collapse" aria-expanded="true" aria-label="Collapse member list" onclick="toggleOnlinePresencePane()">−</button></div></div>
         <div class="online-presence-list" id="online-presence-list"><div class="online-presence-empty">Loading guild members…</div></div>
         <div class="online-presence-foot">Click a member to view their profile · status updates live</div>
@@ -4066,6 +4073,11 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
     </div>
 
     <main id="overview-page" class="app-page overview-page">
+        <div class="guild-event-announcement is-empty" id="overview-event-notice" role="status" aria-live="off" aria-label="Pantheon guild event announcements">
+            <span class="guild-event-announcement-pulse" aria-hidden="true"></span>
+            <span class="guild-event-announcement-label" id="overview-event-notice-label">GUILD NOTICE</span>
+            <span class="guild-event-announcement-message" id="overview-event-notice-message">Pantheon event and maintenance notices will appear here.</span>
+        </div>
         <section class="overview-dashboard-head overview-dashboard-head-r2">
             <section class="overview-feature-banner overview-header-banner" aria-label="Pantheon guild banner">
                 <img class="overview-banner" src="Guild%20Banner.png" alt="Pantheon guild banner" onerror="this.hidden=true;const fallback=this.parentElement.querySelector('.overview-banner-fallback');if(fallback)fallback.hidden=false;">
@@ -5208,7 +5220,7 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
             const config = getCloudConfig();
             pendingCellSyncBusy.add(name);
             try {
-                const edits = snapshotEntries.map(([,item]) => ({ taskName:item.taskName, state:item.state, note:item.note }));
+                const edits = snapshotEntries.map(([,item]) => ({ taskName:item.taskName, state:item.state, note:item.note, updatedAt:Number(item.updatedAt)||0 }));
                 const weekKey = String(getTargetResetTimeUTC(true));
                 const timing = cloudData?.settings?.analyticsTrackingEnabled === true
                     ? snapshotEntries.filter(([,item]) => ['done','open'].includes(item.state)).map(([,item]) => ({ taskName:item.taskName, weekKey, state:item.state }))
@@ -5232,13 +5244,23 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
                     if (!item?.taskName) return;
                     confirmedCells[item.taskName] = { state:item.state, note:String(item.note || ''), updatedAt:Number(item.updatedAt)||0, deviceId:String(item.deviceId || '') };
                 });
-                const ack = acknowledgePendingCellWrites({cells:{[name]:confirmedCells}}, snapshot);
+                const ackSnapshot = { ...snapshot };
+                const ignoredStaleNames = new Set(Array.isArray(payload.ignoredStaleEdits) ? payload.ignoredStaleEdits.map(value => String(value || '')) : []);
                 if (!cloudData.cells[name]) cloudData.cells[name] = {};
                 snapshotEntries.forEach(([key,patch]) => {
                     const confirmed = confirmedCells[patch.taskName];
                     const current = pendingCellWrites[key];
+                    if (ignoredStaleNames.has(patch.taskName)) {
+                        delete ackSnapshot[key];
+                        const sameAttempt = current && Number(current.updatedAt) === Number(patch.updatedAt) && current.state === patch.state && current.note === patch.note;
+                        if (sameAttempt) delete pendingCellWrites[key];
+                        if (confirmed && (!current || sameAttempt)) cloudData.cells[name][patch.taskName] = confirmed;
+                        return;
+                    }
                     if (confirmed && !current) cloudData.cells[name][patch.taskName] = confirmed;
                 });
+                if (ignoredStaleNames.size) persistPendingCellWrites();
+                const ack = acknowledgePendingCellWrites({cells:{[name]:confirmedCells}}, ackSnapshot);
                 const stillPending = pendingCellEntriesForCharacter(name);
                 if (stillPending.length) {
                     const permanent = stillPending.find(([,item]) => item.retryable === false)?.[1];
@@ -5625,6 +5647,7 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
         // Initialize before createEmptyData(): that factory calls getTargetResetTimeUTC(),
         // which calls pantheonNow() and reads this value during first-run construction.
         let serverClockOffsetMs = 0;
+        let serverClockCalibrated = false;
         let cloudData = createEmptyData();
         let localTeamBuilderState = null;
         let pantheonDiscordUser = null;
@@ -6202,14 +6225,25 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
         }
         function getMemberTrackedCharacterNames(member = getAuthenticatedMemberDirectoryEntry()) {
             if (!member) return [];
-            // Reset scope follows the canonical Member Directory owner record, not a
-            // display roster or current View As context. Only explicitly registered
-            // characters belonging to this authenticated account can be reset.
+            // Resolve from the authenticated Member Directory owner first, then its
+            // explicitly linked/legacy Tracker roster. This preserves older registrations
+            // whose characters still live only in settings.rosters. Never use View As or
+            // a browser-selected roster as the reset owner.
             const names = [
                 ...(Array.isArray(member.characters) ? member.characters.map(value => typeof value === 'object' ? (value?.name || value?.ign || '') : value) : []),
                 ...(Array.isArray(member.characterProfiles) ? member.characterProfiles.map(profile => profile?.name || profile?.ign || '') : [])
-            ].map(value => String(value || '').trim()).filter(Boolean);
-            return [...new Set(names)];
+            ];
+            const rosters = normalizeRosters(cloudData.settings?.rosters);
+            const rosterId = String(member.trackerRosterId || '').trim();
+            let linkedRoster = rosterId ? (rosters.find(roster => roster.id === rosterId) || null) : null;
+            if (!rosterId) {
+                const legacyMatches = rosters.filter(roster => identityMatchKey(roster.name) === identityMatchKey(member.name));
+                // An unlinked legacy roster is safe to use only when the name resolves
+                // uniquely. Ambiguity means no reset, never a guess at another member.
+                if (legacyMatches.length === 1) linkedRoster = legacyMatches[0];
+            }
+            if (linkedRoster && Array.isArray(linkedRoster.characters)) names.push(...linkedRoster.characters);
+            return [...new Set(names.map(value => String(value || '').trim()).filter(Boolean))];
         }
         function enforceMemberSafeSyncWrite(candidate, remote) {
             // Shared settings may be administrator-managed, but character progress and
@@ -7212,7 +7246,12 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
             const payload = await res.json().catch(() => ({}));
             if (!res.ok) throw new Error(payload.message || `Revision check failed (${res.status})`);
             const serverTime = Number(payload.metadata?.serverTime) || 0;
-            if (serverTime > 0) serverClockOffsetMs = serverTime - Date.now();
+            if (serverTime > 0) {
+                serverClockOffsetMs = serverTime - Date.now();
+                serverClockCalibrated = true;
+                // Re-anchor the next reset timer whenever server time is refreshed.
+                scheduleLocalResetBoundaryCheck();
+            }
             const trackingStartedAt = Number(payload.metadata?.activityTrackingStartedAt) || 0;
             if (trackingStartedAt) cloudData.completionActivityTrackingStartedAt = trackingStartedAt;
             const wasCharacterStorageReady = characterStorageReady;
@@ -7759,6 +7798,7 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
                             if (remoteChangedSinceUI) refreshTrackerUI(); else updateOverviewStatusCards();
                             applyDeveloperTextOverrides();
                             updateOverviewEventNotice();
+                            scheduleWeeklyReportPrompt(180);
                             setStatus(showSuccess ? '🟢 Already synchronized · no shared changes to upload' : '🟢 Shared Tracker is current');
                             return true;
                         }
@@ -7836,6 +7876,7 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
                                 setStatus(`🟢 Shared Tracker settings saved · character progress syncing separately (${getPendingCellCharacterNames().length} character${getPendingCellCharacterNames().length===1?'':'s'} pending)`);
                                 schedulePendingCellRetry();
                             } else {
+                                scheduleWeeklyReportPrompt(180);
                                 if (isTrackerPageCurrentlyVisible()) setTrackerLiveSyncNote('current','Your task changes are saved · checked '+trackerSyncTimeLabel());
                                 setStatus(showSuccess?'🟢 Cloud Sync Complete':(queuedEntries.length||loadRevisionQueue().length?'🟢 Tracker saved to the shared database · Revision History is queued separately':'🟢 Tracker saved to the shared database'));
                             }
@@ -7965,6 +8006,9 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
                 lastRemoteRevision = revision;
                 persistRemoteSyncCursors();
                 persistGlobalSyncFingerprint(cloudData);
+                // A weekly report may have been archived by another owner/device while
+                // this tab was refreshing. Check only after the authoritative data merge.
+                scheduleWeeklyReportPrompt(250);
                 if(isTrackerPageCurrentlyVisible()){
                     const pendingNames = getPendingCellCharacterNames();
                     const failedSave = Object.values(pendingCellWrites).find(item => item.retryable === false && item.lastError);
@@ -7981,6 +8025,10 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
                 return false;
             }finally{
                 remoteRefreshBusy = false;
+                if (serverClockCalibrated) {
+                    const boundary = getTargetResetTimeUTC(true);
+                    if (pantheonNow() >= boundary && localResetReconciledBoundary < boundary) scheduleLocalResetRetry(750);
+                }
             }
         }
 
@@ -8001,23 +8049,136 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
             // keepalive gives an already queued request one final chance during navigation.
             flushPendingCellWrites({ keepalive:true }).catch(() => false);
         }
+        let localResetBoundaryTimer = null;
+        let localResetBoundaryTarget = 0;
+        let localResetReconcileBusy = false;
+        let localResetReconciledBoundary = 0;
+        let localResetWatchdogTimer = null;
+        let resetSyncBoostUntil = 0;
+        const WEEKLY_RESET_INTERVAL_MS = 7 * 24 * 60 * 60 * 1000;
+        function scheduleLocalResetRetry(delayMs = 10000) {
+            if (!hasCloudConfig()) return;
+            if (localResetBoundaryTimer) clearTimeout(localResetBoundaryTimer);
+            localResetBoundaryTarget = 0;
+            localResetBoundaryTimer = setTimeout(() => {
+                localResetBoundaryTimer = null;
+                if (document.visibilityState === 'visible') reconcileLocalResetAndRefresh();
+                else scheduleLocalResetRetry(30000);
+            }, Math.max(1000, Math.min(Number(delayMs) || 10000, 120000)));
+        }
+        function scheduleLocalResetBoundaryCheck() {
+            if (!hasCloudConfig()) return;
+            if (!serverClockCalibrated) { scheduleLocalResetRetry(10000); return; }
+            const now = pantheonNow();
+            const currentBoundary = getTargetResetTimeUTC(true);
+            const due = now >= currentBoundary && localResetReconciledBoundary < currentBoundary;
+            const target = due ? currentBoundary : currentBoundary + WEEKLY_RESET_INTERVAL_MS;
+            // Keep a due callback anchored to the same boundary; ordinary status polls
+            // must not move it forward to next Saturday before reset work is completed.
+            if (localResetBoundaryTimer && localResetBoundaryTarget === target) return;
+            if (localResetBoundaryTimer) clearTimeout(localResetBoundaryTimer);
+            localResetBoundaryTarget = target;
+            const delay = due ? (document.visibilityState === 'visible' ? 500 : 30000) : Math.max(250, target - now + 500);
+            localResetBoundaryTimer = setTimeout(() => {
+                localResetBoundaryTimer = null;
+                localResetBoundaryTarget = 0;
+                if (document.visibilityState === 'visible') reconcileLocalResetAndRefresh();
+                else scheduleLocalResetRetry(30000);
+            }, Math.min(delay, 2147483000));
+        }
+        async function reconcileLocalResetAndRefresh() {
+            if (localResetReconcileBusy) return false;
+            if (document.visibilityState !== 'visible') { scheduleLocalResetRetry(30000); return false; }
+            localResetReconcileBusy = true;
+            let completedBoundary = 0;
+            try {
+                // Calibrate directly from the status endpoint. The normal shared poll has
+                // a 5-second throttle and could previously skip this call at reset time.
+                if (!serverClockCalibrated) await fetchRemoteRevision(getCloudConfig());
+                if (!serverClockCalibrated) throw new Error('Server time is not calibrated yet.');
+                if (!characterStorageReady) { scheduleLocalResetRetry(10000); return false; }
+                if (remoteRefreshBusy || syncInProgress || window.__pantheonVersionWriteBusy || (Array.isArray(pendingMemberDirectoryIntents) && pendingMemberDirectoryIntents.length)) {
+                    // Do not race a shared-record hydration, member-roster save, or another
+                    // sync. The retry is deliberately retained until that operation ends.
+                    scheduleLocalResetRetry(5000); return false;
+                }
+                const member = getAuthenticatedMemberDirectoryEntry();
+                const ownCharacters = getMemberTrackedCharacterNames(member);
+                // Do not mark this boundary handled until the signed-in owner's roster is
+                // loaded. A missing list must never turn into a false successful reset.
+                if (!member || !ownCharacters.length) {
+                    await fetchRemoteRevision(getCloudConfig());
+                    scheduleLocalResetRetry(10000);
+                    return false;
+                }
+                const currentWeeklyBoundary = getTargetResetTimeUTC(true);
+                if (pantheonNow() < currentWeeklyBoundary) { scheduleLocalResetBoundaryCheck(); return true; }
+                completedBoundary = currentWeeklyBoundary;
+                resetSyncBoostUntil = Date.now() + 2 * 60 * 1000;
+                lastRemoteRefreshAttemptAt = 0;
+                const resetChanged = checkAutoResets();
+                if (resetChanged) {
+                    refreshTrackerUI();
+                    unsavedCloudChanges = true;
+                    const sharedSaved = await forceSync(false);
+                    if (!sharedSaved) throw new Error('The weekly reset/archive marker is not confirmed by the shared record yet.');
+                    const cellsSaved = await flushPendingCellWrites();
+                    if (!cellsSaved) throw new Error('Some reset checkbox updates are still awaiting database confirmation.');
+                }
+                // Re-read after the reset commit. The report is only offered once the
+                // authoritative weekly archive is actually present in the shared record.
+                const remote = normalizeData(await fetchRemoteRecord(getCloudConfig()));
+                cloudData = mergeData(cloudData, remote);
+                persistLocalData();
+                refreshTrackerUI();
+                localResetReconciledBoundary = completedBoundary;
+                scheduleWeeklyReportPrompt(250);
+                resetSyncBoostUntil = Date.now() + 30000;
+                return true;
+            } catch (error) {
+                console.warn('Weekly reset reconciliation will retry.', error);
+                scheduleLocalResetRetry(10000);
+                return false;
+            } finally {
+                localResetReconcileBusy = false;
+                // Do not replace a failed/delayed retry with a 500 ms due timer. That
+                // previously produced a rapid loop while character storage or the
+                // authenticated roster was still loading, and could starve the page.
+                if (serverClockCalibrated) {
+                    const boundary = getTargetResetTimeUTC(true);
+                    const stillDue = pantheonNow() >= boundary && localResetReconciledBoundary < boundary;
+                    if (stillDue) scheduleLocalResetRetry(10000);
+                    else scheduleLocalResetBoundaryCheck();
+                } else {
+                    scheduleLocalResetRetry(10000);
+                }
+            }
+        }
         function startRemoteRefresh(){
             if(remoteRefreshTimer) clearInterval(remoteRefreshTimer);
-            // Saves are pushed immediately by the per-character outbox. Polling is only
-            // for other members' changes, so use a 15-second active cadence and a
-            // 2-minute idle cadence to avoid wasting D1 reads.
+            if(localResetWatchdogTimer) clearInterval(localResetWatchdogTimer);
             remoteRefreshTimer = setInterval(()=>{
                 if(document.visibilityState !== 'visible')return;
-                const cadence=isTrackerPageCurrentlyVisible()?15000:120000;
+                const cadence=Date.now()<resetSyncBoostUntil?5000:(isTrackerPageCurrentlyVisible()?15000:120000);
                 if(Date.now()-lastRemoteRefreshAttemptAt>=cadence)refreshSharedDataIfChanged();
             },5000);
-            window.addEventListener('online', () => { resumeQueuedCellWritesNow(); refreshSharedDataIfChanged(); });
-            window.addEventListener('focus', () => { resumeQueuedCellWritesNow(); refreshSharedDataIfChanged(); });
+            // A watchdog catches boundary timers throttled by background tabs or sleep.
+            // It only resets this authenticated owner's characters, never the guild roster.
+            localResetWatchdogTimer = setInterval(() => {
+                if (document.visibilityState !== 'visible' || !serverClockCalibrated) return;
+                const boundary = getTargetResetTimeUTC(true);
+                if (pantheonNow() >= boundary && localResetReconciledBoundary < boundary) reconcileLocalResetAndRefresh();
+            },15000);
+            scheduleLocalResetBoundaryCheck();
+            window.addEventListener('online', () => { resumeQueuedCellWritesNow(); reconcileLocalResetAndRefresh(); });
+            window.addEventListener('focus', () => { resumeQueuedCellWritesNow(); reconcileLocalResetAndRefresh(); });
+            window.addEventListener('pageshow', () => { resumeQueuedCellWritesNow(); reconcileLocalResetAndRefresh(); });
             document.addEventListener('visibilitychange', () => {
-                if (document.visibilityState === 'visible') { resumeQueuedCellWritesNow(); refreshSharedDataIfChanged(); }
+                if (document.visibilityState === 'visible') { resumeQueuedCellWritesNow(); reconcileLocalResetAndRefresh(); }
                 else flushQueuedCellWritesOnExit();
             });
             window.addEventListener('pagehide', flushQueuedCellWritesOnExit);
+            setTimeout(() => reconcileLocalResetAndRefresh(), 250);
         }
 
         // ----------------------------------------------------------
@@ -8330,8 +8491,8 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
                 initializeWelcomeModal();
                 maybeOpenProfileConfirmation();
                 startRemoteRefresh();
-                setTimeout(maybeOpenWeeklyReportAfterReset, 900);
-            }).catch(() => { applyDiscordIdentityDefaults(); applySavedLandingPage(); initializeWelcomeModal(); maybeOpenProfileConfirmation(); startRemoteRefresh(); setTimeout(maybeOpenWeeklyReportAfterReset, 1200); });
+                scheduleWeeklyReportPrompt(900);
+            }).catch(() => { applyDiscordIdentityDefaults(); applySavedLandingPage(); initializeWelcomeModal(); maybeOpenProfileConfirmation(); startRemoteRefresh(); scheduleWeeklyReportPrompt(1200); });
         });
 
         function rateElementId(charName) { return `rate-${encodeURIComponent(charName)}`; }
@@ -8616,7 +8777,7 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
             if (!forcedTime && !canEditCharacterProgress(c)) return false;
             ensureCellMap(cloudData, c);
             const cur = cloudData.cells[c][t] || { state:'open', note: '', updatedAt: 0 };
-            const updatedAt = Math.max(forcedTime || Date.now(), (Number(cur.updatedAt) || 0) + 1);
+            const updatedAt = Math.max(forcedTime || Math.round(pantheonNow()), (Number(cur.updatedAt) || 0) + 1);
             const eligibleTask = !forcedTime && state === 'done' && cur.state !== 'done' && getCompletionTaskNames().some(task => String(task).toLocaleLowerCase() === String(t).toLocaleLowerCase());
             const completedAt = state === 'done' ? (eligibleTask ? Math.round(pantheonNow()) : (Number(cur.completedAt) || 0)) : 0;
             const completionWeekKey = completedAt ? String(getGuildWeekStartForTimestamp(completedAt)) : '';
@@ -8653,7 +8814,7 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
             if (!forcedTime && !canEditCharacterProgress(c)) return false;
             ensureCellMap(cloudData, c);
             const cur = cloudData.cells[c][t] || { state: 'open', updatedAt: 0 };
-            cloudData.cells[c][t] = { state: cur.state, note: String(note).slice(0,40), updatedAt: Math.max(Number(forcedTime) || Date.now(), (Number(cur.updatedAt) || 0) + 1), completedAt:Number(cur.completedAt) || 0, completionWeekKey:String(cur.completionWeekKey || ''), deviceId };
+            cloudData.cells[c][t] = { state: cur.state, note: String(note).slice(0,40), updatedAt: Math.max(Number(forcedTime) || Math.round(pantheonNow()), (Number(cur.updatedAt) || 0) + 1), completedAt:Number(cur.completedAt) || 0, completionWeekKey:String(cur.completionWeekKey || ''), deviceId };
             cloudData.updatedAt = Date.now();
             rememberPendingCellWrite(c, t);
             return true;
@@ -8828,32 +8989,32 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
             // A Member Roster save must never be the operation that starts a reset.
             // Reconcile on the next ordinary sync instead.
             if (options?.deferForMemberRosterSave === true || (Array.isArray(pendingMemberDirectoryIntents) && pendingMemberDirectoryIntents.length > 0)) return false;
+            if (!serverClockCalibrated) return false;
             let changed = false;
-            const dt = getTargetResetTimeUTC(false), wt = getTargetResetTimeUTC(true);
-            const dailyTarget = Number(dt) || 0, weeklyTarget = Number(wt) || 0;
+            const weeklyTarget = Number(getTargetResetTimeUTC(true)) || 0;
             // A per-owner marker is not proof that every cell write reached D1. Older
             // releases could advance a shared marker before a separate character-cell
-            // save was acknowledged. Always run the timestamp-guarded repair on the
-            // authenticated account's characters, even when its marker equals this reset.
+            // save was acknowledged. Always run the timestamp-guarded weekly repair on
+            // the authenticated account's characters, even when its marker equals reset.
             const member = getAuthenticatedMemberDirectoryEntry();
             const rosterId = String(member?.trackerRosterId || member?.id || '').trim();
             if (!rosterId) return false;
             const allMarkers = safeObject(cloudData.settings.memberResetMarkers);
             const saved = safeObject(allMarkers[rosterId]);
-            let daily = Number(saved.daily) || Number(cloudData.lastDailyReset) || 0;
+            const daily = Number(saved.daily) || Number(cloudData.lastDailyReset) || 0; // legacy compatibility; no daily tasks are configured.
             let weekly = Number(saved.weekly) || Number(cloudData.lastWeeklyReset) || 0;
-            const dailyMarkerBehind = daily < dailyTarget;
             const weeklyMarkerBehind = weekly < weeklyTarget;
             const ownCharacters = getMemberTrackedCharacterNames(member);
-            const dailyCellsChanged = executeDailyReset(ownCharacters, dailyTarget);
-            // Avoid recording cells left over across several missed weeks as though
-            // they represented one clean previous week. A single missed cycle is safe.
+            // Never advance an owner's marker before their registered character list is
+            // available. This prevents a false completed reset during roster hydration.
+            if (!ownCharacters.length) return false;
+            // If the previous reset boundary is exactly one week behind, archive capture
+            // remains safe even when an older build advanced the marker prematurely.
             const oneWeekMs = 7 * 24 * 60 * 60 * 1000;
-            const archiveCanBeCaptured = weeklyMarkerBehind && weekly > 0 && (weeklyTarget - weekly) <= oneWeekMs;
+            const archiveCanBeCaptured = weekly > 0 && weeklyTarget >= weekly && (weeklyTarget - weekly) <= oneWeekMs;
             const weeklyCellsChanged = executeWeeklyReset(weeklyTarget, ownCharacters, { captureArchive:archiveCanBeCaptured });
-            if (dailyMarkerBehind) { daily = dailyTarget; changed = true; }
             if (weeklyMarkerBehind) { weekly = weeklyTarget; changed = true; }
-            changed = changed || dailyCellsChanged || weeklyCellsChanged;
+            changed = changed || weeklyCellsChanged;
             if (changed) {
                 allMarkers[rosterId] = { daily, weekly };
                 cloudData.settings.memberResetMarkers = allMarkers;
@@ -8887,6 +9048,7 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
             const targets = Array.isArray(characterNames) ? characterNames : [];
             if (!targets.length) return false;
             const captureArchive = options?.captureArchive !== false;
+            let archiveWasChanged = false;
             if (captureArchive) {
                 // Capture a normal one-cycle archive, but never overwrite a snapshot or
                 // classify cells changed after the reset boundary as previous-week work.
@@ -8915,6 +9077,7 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
                     };
                 }
                 trimWeeklyArchive();
+                archiveWasChanged = archiveChanged;
             }
 
             const bountyCategory = cloudData.settings.categories.find(cat => cat.name.toLowerCase().includes('bounty'));
@@ -8943,7 +9106,7 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
                     if (input) input.value = '';
                 });
             });
-            return changed;
+            return changed || archiveWasChanged;
         }
         function clampWeight(v) { return Math.min(5, Math.max(1, Math.round(Number(v) || 1))); }
         function getLootWeight(t) { return clampWeight(cloudData.settings?.lootWeights?.[t] ?? DEFAULT_LOOT_WEIGHTS[t] ?? 3); }
@@ -9768,41 +9931,76 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
         }
 
         let overviewEventCountdownTimer = null;
+        let overviewEventRotationTimer = null;
+        let overviewEventRotationIndex = 0;
+        let overviewEventMessageSignature = '';
         function formatEventTimeRemaining(milliseconds) {
             const totalMinutes = Math.max(0, Math.ceil(milliseconds / 60000));
             if (totalMinutes <= 0) return 'ending now';
             const days = Math.floor(totalMinutes / 1440);
             const hours = Math.floor((totalMinutes % 1440) / 60);
             const minutes = totalMinutes % 60;
-            if (days > 0) return `${days}d ${String(hours).padStart(2, '0')}h ${String(minutes).padStart(2, '0')}m remaining`;
-            if (hours > 0) return `${hours}h ${String(minutes).padStart(2, '0')}m remaining`;
-            return `${minutes}m remaining`;
+            if (days > 0) return `${days}d ${String(hours).padStart(2, '0')}h ${String(minutes).padStart(2, '0')}m`;
+            if (hours > 0) return `${hours}h ${String(minutes).padStart(2, '0')}m`;
+            return `${minutes}m`;
         }
-        function updateOverviewEventNotice() {
+        function buildOverviewEventMessages(now = Date.now()) {
+            const events = normalizeRateUpEvents(cloudData?.settings?.rateUpEvents);
+            const definitions = [
+                { key:'item-drop', name:'＋50% Item Drop', event:events.itemDrop },
+                { key:'enhancement', name:'＋30% Enhancement', event:events.enhancement },
+                { key:'exp-boost', name:'＋100% EXP Boost', event:events.expBoost },
+                ...(Array.isArray(events.otherEvents) ? events.otherEvents.map(event => ({ key:String(event.id || event.name), name:event.name, description:event.description, event })) : [])
+            ];
+            const candidates = [];
+            definitions.forEach(item => {
+                const window = getRateUpWindow(item.event, now);
+                if (window.status !== 'active' && window.status !== 'upcoming') return;
+                if (window.status === 'upcoming' && (window.start - now) > 7 * 24 * 60 * 60 * 1000) return;
+                if (window.status === 'active' && !(window.end > now)) return;
+                const active = window.status === 'active';
+                const countdown = active ? `ends in ${formatEventTimeRemaining(window.end - now)}` : `starts in ${formatEventTimeRemaining(window.start - now)}`;
+                const description = String(item.description || '').trim();
+                candidates.push({
+                    key:`${item.key}:${window.start}:${window.end}`,
+                    label:active ? 'LIVE EVENT' : 'UP NEXT',
+                    status:active ? 'active' : 'upcoming',
+                    message:`${item.name}${description ? ` · ${description}` : ''} · ${countdown}`,
+                    sort:active ? 0 : 1,
+                    start:window.start
+                });
+            });
+            candidates.sort((a,b)=>a.sort-b.sort || a.start-b.start || a.message.localeCompare(b.message));
+            return candidates.length ? candidates : [{ key:'default-guild-notice', label:'GUILD NOTICE', status:'empty', message:'No active guild events. Event schedules, maintenance notices, and important updates will appear here.' }];
+        }
+        function updateOverviewEventNotice(rotate = false) {
             const el = document.getElementById('overview-event-notice');
             if (!el) return;
-            const now = Date.now();
-            const events = normalizeRateUpEvents(cloudData?.settings?.rateUpEvents);
-            const item = getRateUpWindow(events.itemDrop, now);
-            const enhance = getRateUpWindow(events.enhancement, now);
-            const exp = getRateUpWindow(events.expBoost, now);
-            const parts = [];
-            if (item.status === 'active' && item.end > now) parts.push(`＋50% Item Drop · ${formatEventTimeRemaining(item.end - now)}`);
-            if (enhance.status === 'active' && enhance.end > now) parts.push(`＋30% Enhancement · ${formatEventTimeRemaining(enhance.end - now)}`);
-            if (exp.status === 'active' && exp.end > now) parts.push(`＋100% EXP Boost · ${formatEventTimeRemaining(exp.end - now)}`);
-            const activeCustom = (Array.isArray(events.otherEvents) ? events.otherEvents : []).map(event => ({ event, window:getRateUpWindow(event, now) })).filter(item => item.window.status === 'active' && item.window.end > now);
-            activeCustom.slice(0, 2).forEach(({event,window}) => parts.push(`${event.name} · ${formatEventTimeRemaining(window.end - now)}`));
-            if (activeCustom.length > 2) parts.push(`+${activeCustom.length - 2} more guild event${activeCustom.length - 2 === 1 ? '' : 's'}`);
-            const active = parts.length > 0;
-            el.textContent = parts.join('   |   ');
-            el.hidden = !active;
-            el.setAttribute('aria-label', active ? `Active guild events: ${parts.join('; ')}` : 'No active rate-up event');
-            el.classList.toggle('is-event-live', active);
-            // Countdown changes only while an event is active. Keep the label current without relying on a page refresh.
-            if (!overviewEventCountdownTimer) overviewEventCountdownTimer = window.setInterval(updateOverviewEventNotice, 30000);
+            const label = el.querySelector('#overview-event-notice-label');
+            const message = el.querySelector('#overview-event-notice-message');
+            if (!label || !message) return;
+            const items = buildOverviewEventMessages(Date.now());
+            const signature = items.map(item=>item.key).join('|');
+            if (signature !== overviewEventMessageSignature) {
+                overviewEventMessageSignature = signature;
+                overviewEventRotationIndex = 0;
+            } else if (rotate && items.length > 1) {
+                overviewEventRotationIndex = (overviewEventRotationIndex + 1) % items.length;
+            }
+            const current = items[overviewEventRotationIndex % items.length];
+            label.textContent = current.label;
+            message.textContent = current.message;
+            el.setAttribute('aria-label', `${current.label}: ${current.message}`);
+            el.classList.toggle('is-event-live', current.status === 'active');
+            el.classList.toggle('is-upcoming', current.status === 'upcoming');
+            el.classList.toggle('is-empty', current.status === 'empty');
+            // The banner stays visible even when there is no live event.
+            if (!overviewEventCountdownTimer) overviewEventCountdownTimer = window.setInterval(() => updateOverviewEventNotice(false), 30000);
+            if (!overviewEventRotationTimer) overviewEventRotationTimer = window.setInterval(() => updateOverviewEventNotice(true), 7000);
         }
 
         function updateOverviewProfile(user) {
+            updateOverviewEventNotice();
             const discordName = String(user?.label || user?.username || user?.global_name || 'Discord member').trim() || 'Discord member';
             const linkedMember = getAuthenticatedMemberDirectoryEntry();
             const name = String(linkedMember?.name || discordName || 'Pantheon Member').trim() || 'Pantheon Member';
@@ -12019,6 +12217,14 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
             const account = String(pantheonDiscordUser?.id || 'unknown');
             try { localStorage.setItem(`${WEEKLY_REPORT_SEEN_PREFIX}:${account}:${key}`, '1'); } catch (_) {}
         }
+        let weeklyReportPromptTimer = null;
+        function scheduleWeeklyReportPrompt(delay = 120) {
+            if (weeklyReportPromptTimer) clearTimeout(weeklyReportPromptTimer);
+            weeklyReportPromptTimer = setTimeout(() => {
+                weeklyReportPromptTimer = null;
+                maybeOpenWeeklyReportAfterReset();
+            }, Math.max(0, Number(delay) || 0));
+        }
         function maybeOpenWeeklyReportAfterReset() {
             if (!pantheonDiscordUser?.id || !cloudData?.weeklyArchive) return false;
             const weekKey = String(getTargetResetTimeUTC(true));
@@ -14213,7 +14419,7 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
 
         const LANDING_PREFERENCE_KEY = 'pantheon-tracker-default-landing-v1';
         const LANDING_OPTIONS = ['overview', 'tracker-personal', 'team-builder', 'card-database', 'member-roster', 'salary'];
-        const PANTHEON_TOOLS_VERSION = 'v1.6.9-r58';
+        const PANTHEON_TOOLS_VERSION = 'v1.6.9-r63';
         // Recent patch releases are intentionally silent. Keep the welcome/release modal
         // disabled for this build; profile and weekly-report prompts remain independent.
         const WELCOME_RELEASE_MODAL_ENABLED = false;
@@ -14852,7 +15058,7 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
             if (['welcome-modal','salary-modal','help-modal','tracker-empty-state'].includes(id)) {
                 setTimeout(maybeOpenProfileConfirmation, 0);
             }
-            if (['welcome-modal','profile-confirm-modal','salary-modal','help-modal'].includes(id)) setTimeout(maybeOpenWeeklyReportAfterReset, 80);
+            if (wasOpen) scheduleWeeklyReportPrompt(120);
         }
         document.addEventListener('keydown', e => { if (e.key === 'Escape') { closeModal('cloud-modal'); closeModal('weights-modal'); closeModal('scholar-modal'); closeModal('salary-modal'); closeModal('help-modal'); closeModal('class-setup-modal'); closeModal('role-config-modal'); closeModal('class-job-catalog-modal'); closeModal('version-history-modal'); closeModal('revision-detail-modal'); closeModal('guild-social-modal'); toggleSideMenu(false); closeRegistrationPage(); closeDungeonPage(); } });
     </script>
@@ -14953,7 +15159,7 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
 
 <script id="pantheon-release-auto-refresh">
 (() => {
-  const CURRENT_BUILD = '1.6.9-r58'; // Keep in sync with PANTHEON_TOOLS_VERSION and /version.json.
+  const CURRENT_BUILD = '1.6.9-r63'; // Keep in sync with PANTHEON_TOOLS_VERSION and /version.json.
   function parseBuildVersion(value) {
     const match = String(value || '').trim().match(/^v?(\d+)\.(\d+)\.(\d+)(?:-r(\d+))?$/i);
     if (!match) return null;

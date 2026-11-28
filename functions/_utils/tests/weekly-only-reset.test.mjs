@@ -1,0 +1,30 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+
+const root = new URL('../../../', import.meta.url);
+const indexSource = readFileSync(fileURLToPath(new URL('index.html', root)), 'utf8');
+const cellsSource = readFileSync(fileURLToPath(new URL('api/cloud/b/[id]/cells.js', new URL('functions/', root))), 'utf8');
+
+const scheduleStart = indexSource.indexOf('function scheduleLocalResetBoundaryCheck()');
+const reconcileStart = indexSource.indexOf('async function reconcileLocalResetAndRefresh()', scheduleStart);
+const refreshStart = indexSource.indexOf('function startRemoteRefresh()', reconcileStart);
+assert.ok(scheduleStart >= 0 && reconcileStart > scheduleStart && refreshStart > reconcileStart, 'client weekly reset scheduler exists');
+const scheduleSource = indexSource.slice(scheduleStart, reconcileStart);
+const reconcileSource = indexSource.slice(reconcileStart, refreshStart);
+assert.match(scheduleSource, /currentBoundary\s*\+\s*WEEKLY_RESET_INTERVAL_MS/, 'active tab schedules the next weekly boundary');
+assert.doesNotMatch(scheduleSource, /getTargetResetTimeUTC\(false\)|nextDailyBoundary/, 'active tab does not schedule daily resets');
+assert.match(reconcileSource, /getMemberTrackedCharacterNames\(member\)/, 'reset resolves the signed-in owner roster');
+assert.match(reconcileSource, /!ownCharacters\.length/, 'reset waits until a real owner roster is loaded');
+assert.match(reconcileSource, /remoteRefreshBusy/, 'reset does not race shared-record refresh');
+assert.match(reconcileSource, /scheduleLocalResetRetry\(10000\)/, 'failed/delayed reset retries at a controlled cadence');
+assert.match(reconcileSource, /localResetReconciledBoundary = completedBoundary/, 'boundary is acknowledged only after sync and authoritative refresh');
+assert.match(reconcileSource, /const stillDue = pantheonNow\(\) >= boundary && localResetReconciledBoundary < boundary/, 'failed attempts keep their boundary pending');
+assert.match(indexSource, /scheduleWeeklyReportPrompt\(250\)/, 'weekly report prompt is retried after reset and remote hydration');
+assert.match(indexSource, /function getMemberTrackedCharacterNames[\s\S]*?linkedRoster/, 'legacy owner roster linkage is supported');
+assert.match(cellsSource, /ownerWeeklyArchive/, 'owner archive snapshot is preserved through owner-scoped cell save');
+assert.doesNotMatch(cellsSource, /scheduled Worker normally does this first/, 'client-only release does not require the deferred Worker');
+assert.match(indexSource, /overview-event-notice/, 'persistent Events announcement strip is present');
+assert.match(indexSource, /setInterval\(\(\) => updateOverviewEventNotice\(true\), 7000\)/, 'multiple event announcements rotate');
+assert.doesNotMatch(indexSource, /PANTHEON_TOOLS_VERSION = 'v1\.6\.9-r62'/, 'release marker advanced from r62');
+console.log('Weekly reset client regression tests passed');
