@@ -1,0 +1,522 @@
+diff --git a/index.html b/index.html
+--- a/index.html
++++ b/index.html
+@@ -3,4 +3,5 @@
+ <head>
+     <meta charset="UTF-8">
+     <meta name="viewport" content="width=device-width, initial-scale=1.0">
++    <script src="./pantheon-intelligence.js"></script>
+     <title>Pantheon Tools v1.7.0-r01</title>
+@@ -10769,4 +10770,20 @@
+             const archives = Object.entries(safeObject(cloudData?.weeklyArchive))
+                 .sort((a, b) => Number(a[0]) - Number(b[0]))
+                 .filter(([, archive]) => archive && typeof archive === 'object');
++            const weightedRoster = window.PantheonIntelligence?.analyzeRoster({
++                names: uniqueNames,
++                archives: archives.slice(-3),
++                taskWeight: taskName => {
++                    const profile = getActivityValueProfile(taskName);
++                    const features = getDeadlineTaskFeatures(taskName, profile);
++                    return window.PantheonIntelligence.taskGravity({
++                        demand: getTaskDemandTier(taskName),
++                        lootWeight: getLootWeight(taskName),
++                        activityMultiplier: profile.multiplier || 1,
++                        minutes: features.minutes,
++                        groupDependent: features.groupDependent
++                    });
++                },
++                isExcludedTask: task => isBountyTask(task) || isExtraDungeonExcludedFromCalculations(task)
++            });
+             const weekStart = Number(cloudData?.lastWeeklyReset) || getTargetResetTimeUTC(true);
+@@ -10974,3 +10991,3 @@
+             const insightSlides = [];
+-            const addInsight = (...args) => insightSlides.push(slide(...args));
++            const addInsight = (...args) => insightSlides.push({ title:String(args[0]||''), html:slide(...args) });
+             const rankedChoices = metrics.flatMap(item => (item.pendingTasks || []).slice(0, 3).map(taskRow => ({
+@@ -10982,4 +10999,29 @@
+                 || a.task.localeCompare(b.task));
+             const bestChoice = rankedChoices[0] || null;
+ 
++            if (weightedRoster?.lowExposure?.length) {
++                const exposureRows = weightedRoster.lowExposure.slice(0,4).map(item => ({
++                    name:`${item.name} · ${item.averageExposure.toFixed(1)} tasks/week`,
++                    rate:weightedRoster.medianExposure
++                        ? Math.round(item.averageExposure / weightedRoster.medianExposure * 100)
++                        : 0
++                }));
++                const namesText = weightedRoster.lowExposure.slice(0,3).map(item=>item.name).join(', ');
++                addInsight('Roster exposure', 'PARTICIPATION CONTEXT · LOW EXPOSURE',
++                    `${weightedRoster.lowExposure.length} character(s) have a smaller recorded task pool than the roster baseline.`,
++                    `${namesText} have fewer eligible task observations across the latest saved weeks. N/A cells are excluded from completion scoring. This is a rotation/exposure signal, not a gear or capability judgment; a character may simply be benched, deprioritized, or not needed for those activities.`,
++                    `${namesText} · lower recorded exposure, not a performance failure.`,
++                    'Review character rotation', 'Compares each character’s own eligible history across up to three saved weeks',
++                    miniRowsCard('Eligible weekly exposure vs roster median', exposureRows, 'No low-exposure characters detected.'), '◎');
++            }
++            if (weightedRoster?.outlier) {
++                const low = weightedRoster.outlier;
++                addInsight('Weighted performance', 'TASK GRAVITY · REPEATED EVIDENCE',
++                    `${low.name} is below the comparable roster median after task weighting.`,
++                    `${low.name} recorded ${low.weightedRate}% weighted completion across ${low.weeksObserved} saved weeks and ${low.rawEligible} eligible task observations. The comparison weights higher-demand and longer group activities more heavily, excludes N/A, and requires a material gap across a sufficiently exposed cohort. It is a performance signal, not a gear diagnosis.`,
++                    `${low.name}: ${low.weightedRate}% weighted · ${low.gap} points below the comparable median.`,
++                    'Review the underlying task mix', `${low.confidence} evidence · last three saved weeks`,
++                    progressCard('Weighted completion', `${low.weightedRate}%`, `Comparable median ${low.cohortMedian}%`, low.weightedRate, 'Evidence', `${low.weeksObserved} weeks`), '↘');
++            }
++
+             if (bestChoice) {
+@@ -11223,3 +11265,5 @@
+-            // Keep the carousel concise and non-repetitive. The order puts actions first, then context.
+-            const orderedSlides = insightSlides.slice(0, 6);
++            // Select the strongest available insights while preserving category diversity.
++            const orderedSlides = window.PantheonIntelligence
++                ? window.PantheonIntelligence.selectDiverseInsights(insightSlides, 6).map(item=>item.html)
++                : insightSlides.slice(0, 6).map(item=>item.html);
+             const insightHtml = `${buildDeadlineStrategyBannerHtml('overview')}
+@@ -11985,5 +12029,9 @@
+             const archivedAverage = weeklyRates.length ? weeklyRates.reduce((sum, rate) => sum + rate, 0) / weeklyRates.length : null;
+             const currentRate = currentEligible ? currentDone / currentEligible : 0;
+-            const highActivity = activeWeeks >= 2 || currentDone >= 4;
+-            const highPerformance = (weeklyRates.length >= 2 && archivedAverage >= 0.55) || (currentDone >= 4 && currentRate >= 0.55);
++            const historicalExposureIsSufficient = usableWeeks >= 2 && totalEligible >= 8 && (totalEligible / usableWeeks) >= 4;
++            const currentExposureIsSufficient = currentEligible >= 6 && currentDone >= 4;
++            const sufficientExposure = historicalExposureIsSufficient || currentExposureIsSufficient;
++            const highActivity = sufficientExposure && (activeWeeks >= 2 || currentDone >= 4);
++            const highPerformance = sufficientExposure &&
++                ((weeklyRates.length >= 2 && archivedAverage >= 0.55) || (currentDone >= 4 && currentRate >= 0.55));
+             const qualifies = !!(utilityRole && highActivity && highPerformance);
+@@ -12046,13 +12094,2 @@
+-            // Other completed tasks show that the character was active; they do not prove this raid is impossible.
+-            let otherClearCount = 0;
+-            for (const [, archive] of (recentArchiveEntries || [])) {
+-                const order = Array.isArray(archive?.taskOrder) ? archive.taskOrder : weeklyTaskNames;
+-                const codes = String(archive?.states?.[character.name] || '');
+-                order.forEach((otherTask, index) => {
+-                    if (otherTask !== taskName && !isBountyTask(otherTask) && codes[index] === 'd') otherClearCount++;
+-                });
+-            }
+-            otherClearCount += getCompletionTaskNames().filter(otherTask => otherTask !== taskName && getCellState(character.name, otherTask) === 'done').length;
+-            const nonNaObservations = Math.max(0, Number(taskStats.o) - Number(taskStats.x));
+-            const naRate = Number(taskStats.o) ? Number(taskStats.x) / Number(taskStats.o) : 0;
++            const observations = Number(taskStats.o) || 0;
+             const withRaidFlags = result => ({ ...result, ...raidFlags });
+@@ -12093,23 +12130,4 @@
+-            // Only repeated, non-N/A misses paired with activity elsewhere can lower a high-end recommendation.
+-            // DDN HC is deliberately medium-tier at the Level 70 cap, so failure-risk or lack of DDN clears
+-            // never triggers this high-end penalty. BDN remains a separate, group-sensitive endgame decision.
+-            const hasRepeatedOtherActivity = otherClearCount >= 2;
+-            const observations = Number(taskStats.o) || 0;
+-            const enoughEvidence = observations >= 2 && nonNaObservations >= 2 && Number(taskStats.m) >= 2 && naRate <= 0.35 && hasRepeatedOtherActivity;
+-            if ((demand === 'high' || demand === 'endgame') && !character.isMain && enoughEvidence) {
+-                const strongerEvidence = observations >= 3 && otherClearCount >= 3;
+-                let multiplier;
+-                if (activityProfile.carryPotential) multiplier = strongerEvidence ? 0.82 : 0.90;
+-                else if (demand === 'endgame') multiplier = strongerEvidence ? 0.66 : 0.78;
+-                else multiplier = strongerEvidence ? 0.70 : 0.82;
+-                let reason = `${observations} archived weeks show this task left unfinished while ${otherClearCount} other completions show that the character was active. This is a cautious ranking signal, not proof the character cannot clear it.`;
+-                let label = activityProfile.carryPotential ? 'No recorded clear · group help may fit' : strongerEvidence ? 'Repeated misses · no clear recorded' : 'No clear recorded yet';
+-                if (raidUtility) {
+-                    reason = raidUtility.utilityRole
+-                        ? `${raidUtility.reason} Do not write the character off: if a geared BDN group asks for this utility role, reconsider; otherwise prioritize more achievable weekly rewards.`
+-                        : `BDN is Level 70 endgame and needs a suitable geared group. This character has no clear recorded and no configured utility-role fit is visible, so keep it below dependable weekly tasks unless a group specifically wants the character.`;
+-                    label = raidUtility.utilityRole ? 'BDN · utility history not yet strong' : 'BDN · group fit unconfirmed';
+-                }
+-                return withRaidFlags({ multiplier, label, reason, suppress:false, demand });
+-            }
++            // 'm' means not completed, not attempted-and-failed. The Tracker does not
++            // currently capture raid attempt outcomes, so absence of a clear must not
++            // lower estimated capability or be presented as evidence of poor gear.
+             if (character.isMain && (demand === 'high' || demand === 'endgame')) {
+@@ -15668,4 +15686,4 @@
+        return {rate,rows:rates};
+      };
+-     return {names,rows,current:summarize(latest),previous:summarize(prior)};
++     return {names,rows,current:summarize(latest),previous:summarize(prior),archives};
+    }
+@@ -15690,24 +15708,48 @@
++      const profiles=(typeof getCurrentMemberDirectoryEntry==='function'?(getCurrentMemberDirectoryEntry()?.characterProfiles||[]):[]);
++      const classOf=name=>{const p=profiles.find(x=>String(x.name||'').trim().toLocaleLowerCase()===String(name).trim().toLocaleLowerCase());return String(p?.job||p?.className||p?.class||'Class not recorded');};
++      if(data.rows.length){
++        const weightedRoster=window.PantheonIntelligence?.analyzeRoster({
++          names:data.names,
++          archives:data.archives||[],
++          taskWeight:taskName=>{
++            const profile=typeof getActivityValueProfile==='function'?getActivityValueProfile(taskName):{};
++            const features=typeof getDeadlineTaskFeatures==='function'?getDeadlineTaskFeatures(taskName,profile):{};
++            return window.PantheonIntelligence.taskGravity({
++              demand:typeof getTaskDemandTier==='function'?getTaskDemandTier(taskName):'farm',
++              lootWeight:typeof getLootWeight==='function'?getLootWeight(taskName):3,
++              activityMultiplier:profile?.multiplier||1,
++              minutes:features.minutes,
++              groupDependent:features.groupDependent
++            });
++          },
++          isExcludedTask:task=>(typeof isBountyTask==='function'&&isBountyTask(task))||
++            (typeof isExtraDungeonExcludedFromCalculations==='function'&&isExtraDungeonExcludedFromCalculations(task))
++        });
++        if(weightedRoster?.outlier){
++          const low=weightedRoster.outlier;
++          setStat('r22-stat-outlier',`${low.name} (${classOf(low.name)})`,
++            `${low.weightedRate}% task-weighted · ${low.weeksObserved} weeks · ${low.rawEligible} eligible observations · ${low.confidence.toLowerCase()} confidence`,'down');
++        } else {
++          const lowExposure=weightedRoster?.lowExposure?.length||0;
++          const detail=(weightedRoster?.comparableCount||0)<3
++            ? `Not enough comparable history · ${lowExposure} low-exposure character(s) excluded`
++            : 'No sustained, material weighted-performance gap';
++          setStat('r22-stat-outlier','No reliable outlier',detail,'neutral');
++        }
++      } else setStat('r22-stat-outlier','—','No previous-week character data');
+       if(data.rows.length>=2){
+-        const byRate=[...data.rows].sort((a,b)=>a.rate-b.rate||a.name.localeCompare(b.name));
+-        const low=byRate[0],lowTies=byRate.filter(x=>x.rate===low.rate),spread=byRate[byRate.length-1].rate-low.rate;
+-        const profiles=(typeof getCurrentMemberDirectoryEntry==='function'?(getCurrentMemberDirectoryEntry()?.characterProfiles||[]):[]);
+-        const classOf=name=>{const p=profiles.find(x=>String(x.name||'').trim().toLocaleLowerCase()===String(name).trim().toLocaleLowerCase());return String(p?.job||p?.className||p?.class||'Class not recorded');};
+-        if(spread===0)setStat('r22-stat-outlier','No outlier','All characters tied at the same completion rate');
+-        else {const outlierText=lowTies.map(x=>`${x.name} (${classOf(x.name)})`).join(' · ');setStat('r22-stat-outlier',lowTies.length>1?`${lowTies.length}-way tie`:outlierText,`${low.rate}% complete · lowest${lowTies.length>1?' · '+outlierText:''}`,'down');}
+         const countRows=data.rows.filter(x=>Number.isFinite(x.done));
+         const ranked=countRows.length?countRows:[...data.rows];
+         const completed=x=>Number.isFinite(x.done)?x.done:x.rate;
+         const topValue=Math.max(...ranked.map(completed));
+         const topRows=ranked.filter(x=>completed(x)===topValue).sort((a,b)=>a.name.localeCompare(b.name));
+         const top=topRows[0];
+         const topText=topRows.map(x=>`${x.name} (${classOf(x.name)})`).join(' · ');
+         const label=topRows.length>1?`${topRows.length}-way tie`:topText;
+         const detail=Number.isFinite(top.done)?`${top.done} tasks · ${top.rate}% complete${topRows.length>1?' · '+topText:''}`:`${top.rate}% complete · highest${topRows.length>1?' · '+topText:''}`;
+         setStat('r22-stat-most',label,detail,'up');
+       } else if(data.rows.length===1){
+-        setStat('r22-stat-outlier','—','Need at least two characters to identify an outlier');
+         const only=data.rows[0];setStat('r22-stat-most',only.name,Number.isFinite(only.done)?`${only.done} tasks completed · ${only.rate}%`:`${only.rate}% completion · only character`);
+       } else {
+-        setStat('r22-stat-outlier','—','No previous-week character data');
+         setStat('r22-stat-most','—','No previous-week character data');
+       }
+diff --git a/pantheon-intelligence.js b/pantheon-intelligence.js
+new file mode 100644
+--- /dev/null
++++ b/pantheon-intelligence.js
+@@ -0,0 +1,220 @@
++(function (root) {
++  'use strict';
++
++  const clamp = (value, min, max) => Math.max(min, Math.min(max, Number(value) || 0));
++
++  function median(values) {
++    const sorted = (Array.isArray(values) ? values : [])
++      .map(Number).filter(Number.isFinite).sort((a, b) => a - b);
++    if (!sorted.length) return 0;
++    const middle = Math.floor(sorted.length / 2);
++    return sorted.length % 2
++      ? sorted[middle]
++      : (sorted[middle - 1] + sorted[middle]) / 2;
++  }
++
++  // Difficulty/effort is the primary weight. Loot and configured activity value
++  // make modest adjustments; neither can turn a farm task into an endgame task.
++  function taskGravity({
++    demand = 'farm',
++    lootWeight = 3,
++    activityMultiplier = 1,
++    minutes = 0,
++    groupDependent = false
++  } = {}) {
++    const difficulty = {
++      farm: 1.00,
++      medium: 1.30,
++      high: 1.65,
++      endgame: 2.10
++    }[String(demand).toLowerCase()] || 1.00;
++
++    const reward = 0.90 + ((clamp(lootWeight, 1, 5) - 1) * 0.05);
++    const activity = clamp(activityMultiplier, 0.85, 1.20);
++    const effort = 1 + (Math.min(120, Math.max(0, Number(minutes) || 0) / 120) * 0.20);
++    const party = groupDependent ? 1.05 : 1;
++
++    return Math.round(clamp(difficulty * reward * activity * effort * party, 0.80, 2.80) * 100) / 100;
++  }
++
++  function analyzeRoster({
++    names = [],
++    archives = [],
++    taskWeight = () => 1,
++    isExcludedTask = () => false,
++    minWeeks = 2,
++    minTotalEligible = 8,
++    minAverageExposure = 4,
++    relativeExposureFloor = 0.50,
++    outlierGap = 15
++  } = {}) {
++    const uniqueNames = [...new Set((Array.isArray(names) ? names : [])
++      .map(name => String(name || '').trim()).filter(Boolean))];
++    const weeks = (Array.isArray(archives) ? archives : []).slice(-3);
++    const rows = [];
++
++    for (const name of uniqueNames) {
++      let weightedDone = 0;
++      let weightedEligible = 0;
++      let rawEligible = 0;
++      let weeksObserved = 0;
++      let eligibleByWeek = [];
++
++      for (const entry of weeks) {
++        const archive = Array.isArray(entry) ? entry[1] : entry;
++        if (!archive || typeof archive !== 'object') continue;
++        const order = Array.isArray(archive.taskOrder) ? archive.taskOrder : [];
++        const codes = String(archive.states && archive.states[name] || '');
++        let weekEligible = 0;
++
++        order.forEach((task, index) => {
++          if (isExcludedTask(task)) return;
++          const code = codes[index] || '';
++          // N/A (x), missing, and legacy unknown codes are not evidence either way.
++          if (code !== 'd' && code !== 'm') return;
++          const weight = clamp(taskWeight(task), 0.25, 4);
++          weightedEligible += weight;
++          rawEligible += 1;
++          weekEligible += 1;
++          if (code === 'd') weightedDone += weight;
++        });
++
++        if (weekEligible > 0) {
++          weeksObserved += 1;
++          eligibleByWeek.push(weekEligible);
++        }
++      }
++
++      rows.push({
++        name,
++        weightedDone,
++        weightedEligible,
++        weightedRate: weightedEligible ? Math.round(weightedDone / weightedEligible * 100) : null,
++        rawEligible,
++        weeksObserved,
++        averageExposure: eligibleByWeek.length
++          ? eligibleByWeek.reduce((sum, value) => sum + value, 0) / eligibleByWeek.length
++          : 0
++      });
++    }
++
++    const rosterExposure = median(rows.filter(row => row.rawEligible > 0).map(row => row.averageExposure));
++    const exposureFloor = Math.max(minAverageExposure, rosterExposure * relativeExposureFloor);
++
++    rows.forEach(row => {
++      row.lowExposure = row.weeksObserved >= minWeeks && row.rawEligible > 0 && row.averageExposure < exposureFloor;
++      row.comparable = row.weeksObserved >= minWeeks
++        && row.rawEligible >= minTotalEligible
++        && row.averageExposure >= exposureFloor
++        && Number.isFinite(row.weightedRate);
++    });
++
++    const comparable = rows.filter(row => row.comparable);
++    const ordered = [...comparable].sort((a, b) =>
++      a.weightedRate - b.weightedRate || a.name.localeCompare(b.name));
++    const cohortMedian = median(comparable.map(row => row.weightedRate));
++    let outlier = null;
++
++    // Require a real comparison cohort and a material weighted gap. A small
++    // task sample, sparse rotation, or single bad week cannot create an outlier.
++    if (comparable.length >= 3 && ordered.length) {
++      const candidate = ordered[0];
++      const gap = Math.round(cohortMedian - candidate.weightedRate);
++      if (gap >= outlierGap) {
++        outlier = {
++          ...candidate,
++          gap,
++          cohortMedian: Math.round(cohortMedian),
++          confidence: candidate.weeksObserved >= 3 && candidate.rawEligible >= 12
++            ? 'High'
++            : 'Moderate'
++        };
++      }
++    }
++
++    const lowExposure = rows
++      .filter(row => row.lowExposure)
++      .sort((a, b) => a.averageExposure - b.averageExposure || a.name.localeCompare(b.name));
++
++    return {
++      rows,
++      outlier,
++      lowExposure,
++      comparableCount: comparable.length,
++      cohortMedian: Math.round(cohortMedian),
++      medianExposure: Math.round(rosterExposure * 10) / 10,
++      exposureFloor: Math.round(exposureFloor * 10) / 10
++    };
++  }
++
++  function insightKind(title) {
++    const value = String(title || '').toLowerCase();
++    if (value.includes('next best move')) return 'next-action';
++    if (value.includes('deadline focus')) return 'deadline';
++    if (value.includes('current week activity')) return 'current-activity';
++    if (value.includes('weighted performance')) return 'performance';
++    if (value.includes('roster exposure')) return 'exposure';
++    if (value.includes('character attention')) return 'roster-comparison';
++    if (value.includes('rotation check-in')) return 'rotation';
++    if (value.includes('activity rhythm') || value.includes('late-week concentration')) return 'timing';
++    if (value.includes('weekly pattern')) return 'trend';
++    if (value.includes('last week recap')) return 'recap';
++    if (value.includes('building your baseline')) return 'baseline';
++    return `other:${value}`;
++  }
++
++  function insightPriority(title) {
++    const kind = insightKind(title);
++    return ({
++      deadline: 100,
++      'next-action': 96,
++      'current-activity': 88,
++      performance: 84,
++      exposure: 78,
++      trend: 74,
++      'roster-comparison': 66,
++      timing: 62,
++      recap: 56,
++      rotation: 52,
++      baseline: 5
++    })[kind] ?? 30;
++  }
++
++  // Select the strongest insights while ensuring the first pass contains no
++  // repeated format/category. Fill remaining slots only after that diversity pass.
++  function selectDiverseInsights(slides, limit = 6) {
++    const ranked = (Array.isArray(slides) ? slides : [])
++      .map((item, index) => ({
++        ...item,
++        kind: insightKind(item.title),
++        priority: Number.isFinite(Number(item.priority))
++          ? Number(item.priority)
++          : insightPriority(item.title),
++        index
++      }))
++      .sort((a, b) => b.priority - a.priority || a.index - b.index);
++
++    const selected = [];
++    const seenKinds = new Set();
++    for (const item of ranked) {
++      if (selected.length >= limit) break;
++      if (seenKinds.has(item.kind)) continue;
++      selected.push(item);
++      seenKinds.add(item.kind);
++    }
++
++    if (selected.length < limit) {
++      for (const item of ranked) {
++        if (selected.length >= limit) break;
++        if (!selected.includes(item)) selected.push(item);
++      }
++    }
++    return selected;
++  }
++
++  root.PantheonIntelligence = Object.freeze({
++    taskGravity,
++    analyzeRoster,
++    selectDiverseInsights
++  });
++})(typeof window !== 'undefined' ? window : globalThis);
+diff --git a/functions/_utils/tests/pantheon-intelligence.test.mjs b/functions/_utils/tests/pantheon-intelligence.test.mjs
+new file mode 100644
+--- /dev/null
++++ b/functions/_utils/tests/pantheon-intelligence.test.mjs
+@@ -0,0 +1,102 @@
++import assert from 'node:assert/strict';
++import '../../../pantheon-intelligence.js';
++
++const engine = globalThis.PantheonIntelligence;
++assert.ok(engine, 'PantheonIntelligence exports its pure helpers');
++
++assert.ok(engine.taskGravity({ demand: 'endgame' }) > engine.taskGravity({ demand: 'farm' }),
++  'endgame tasks carry more weight than farm tasks');
++assert.ok(engine.taskGravity({ demand: 'high', minutes: 60, groupDependent: true }) >
++  engine.taskGravity({ demand: 'high' }),
++  'effort and group dependency modestly increase task gravity');
++
++const taskOrder = [
++  'Farm A', 'Farm B', 'Farm C', 'Farm D',
++  'Medium A', 'Medium B', 'High A', 'BDN HC'
++];
++const archives = [0, 1, 2].map(week => ({
++  taskOrder,
++  states: {
++    Main: 'dddddddm',
++    Secondary: 'ddddddmm',
++    Utility: 'ddddddmm',
++    Bench: 'dmmxxxxx'
++  }
++}));
++
++// Replace the examples with a clear underperformance signal and a low-exposure
++// character who only has three eligible tasks each week.
++archives.forEach(archive => {
++  archive.states.Main = 'dmmmmmmm';
++  archive.states.Secondary = 'dddddddm';
++  archive.states.Utility = 'ddddddmm';
++  archive.states.Bench = 'dmmxxxxx';
++});
++
++const result = engine.analyzeRoster({
++  names: ['Main', 'Secondary', 'Utility', 'Bench'],
++  archives,
++  taskWeight: task => task === 'BDN HC' ? 2.8 :
++    task.startsWith('High') ? 1.65 :
++    task.startsWith('Medium') ? 1.3 : 1,
++  isExcludedTask: () => false
++});
++
++assert.equal(result.lowExposure.length, 1, 'three eligible tasks per week are identified as low exposure');
++assert.equal(result.lowExposure[0].name, 'Bench', 'low-exposure character is identified');
++assert.ok(result.outlier, 'a sufficiently exposed character can be identified as a real outlier');
++assert.equal(result.outlier.name, 'Main', 'weighted comparison identifies the persistently low performer');
++assert.equal(result.outlier.weeksObserved, 3, 'outlier requires repeated weekly evidence');
++
++// N/A is excluded from both the numerator and denominator.
++const naResult = engine.analyzeRoster({
++  names: ['A', 'B', 'C'],
++  archives: [{
++    taskOrder: ['Hard task', 'Easy task'],
++    states: {
++      A: 'dx',
++      B: 'dd',
++      C: 'md'
++    }
++  }, {
++    taskOrder: ['Hard task', 'Easy task'],
++    states: {
++      A: 'dx',
++      B: 'dd',
++      C: 'md'
++    }
++  }],
++  taskWeight: () => 1,
++  isExcludedTask: () => false,
++  minAverageExposure: 1,
++  relativeExposureFloor: 0
++});
++assert.equal(naResult.rows.find(row => row.name === 'A').rawEligible, 2,
++  'N/A cells do not count as unfinished opportunities');
++
++// Too few comparable characters must not produce a roster outlier.
++const smallCohort = engine.analyzeRoster({
++  names: ['A', 'B'],
++  archives: archives.slice(0, 2),
++  taskWeight: () => 1
++});
++assert.equal(smallCohort.outlier, null, 'two-character samples are not enough to call an outlier');
++
++// Slide selection prioritizes important content and avoids duplicate formats.
++const slides = [
++  { title: 'Last week recap', html: 'recap' },
++  { title: 'Activity rhythm', html: 'rhythm' },
++  { title: 'Late-week concentration', html: 'late' },
++  { title: 'Next best move', html: 'next' },
++  { title: 'Weighted performance', html: 'performance' },
++  { title: 'Roster exposure', html: 'exposure' },
++  { title: 'Weekly pattern', html: 'trend' }
++];
++const selected = engine.selectDiverseInsights(slides, 5);
++assert.equal(selected[0].html, 'next', 'the next action receives high priority');
++assert.equal(new Set(selected.map(item => item.kind)).size, selected.length,
++  'first selection pass avoids repeated insight categories');
++assert.ok(!selected.some(item => item.html === 'late') || !selected.some(item => item.html === 'rhythm'),
++  'only one activity-timing format is selected');
++
++console.log('Pantheon intelligence helper tests passed');
