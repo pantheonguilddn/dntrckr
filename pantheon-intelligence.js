@@ -223,12 +223,17 @@
     const cohortMedian = median(comparable.map(row => row.weightedRate));
     let outlier = null;
     let tiedLowestCount = 0;
+    let outlierStatus = 'insufficient-history';
+    let outlierStatusDetail = 'Not enough characters have comparable archived task history yet.';
 
     if (comparable.length >= 2 && ordered.length) {
       const lowest = ordered[0].weightedRate;
       const tiedLowest = ordered.filter(row => Math.abs(row.weightedRate - lowest) < 0.75);
       tiedLowestCount = tiedLowest.length;
-      if (tiedLowest.length === 1) {
+      if (tiedLowest.length > 1) {
+        outlierStatus = 'tied-lowest';
+        outlierStatusDetail = `${tiedLowest.length} characters are effectively tied for the lowest weighted historical score; no arbitrary winner is selected.`;
+      } else {
         const candidate = tiedLowest[0];
         const gap = cohortMedian - candidate.weightedRate;
         let supportingWeeks = 0;
@@ -242,7 +247,10 @@
           if (peerRates.length < 2) return;
           if (median(peerRates) - candidateWeek.weightedRate >= Math.min(10, outlierGap)) supportingWeeks++;
         });
-        if (gap >= outlierGap && supportingWeeks >= Math.min(Number(minSupportingWeeks) || 2, Math.max(1, candidate.weeksObserved))) {
+        const requiredSupport = Math.min(Number(minSupportingWeeks) || 2, Math.max(1, candidate.weeksObserved));
+        if (gap >= outlierGap && supportingWeeks >= requiredSupport) {
+          outlierStatus = 'reliable-outlier';
+          outlierStatusDetail = `${candidate.name} has a repeated ${round(gap,1)}-point weighted gap supported by ${supportingWeeks} archived weeks.`;
           outlier = {
             ...candidate,
             gap:round(gap, 1),
@@ -252,8 +260,17 @@
               ? 'High'
               : 'Moderate'
           };
+        } else if (gap < outlierGap) {
+          outlierStatus = 'no-material-gap';
+          outlierStatusDetail = `The lowest comparable character is only ${round(gap,1)} points below the cohort median; the ${outlierGap}-point threshold is not met.`;
+        } else {
+          outlierStatus = 'insufficient-repeat-support';
+          outlierStatusDetail = `A possible gap exists, but it is supported in only ${supportingWeeks} archived week(s); ${requiredSupport} are required.`;
         }
       }
+    } else {
+      outlierStatus = 'insufficient-comparable-roster';
+      outlierStatusDetail = `Only ${comparable.length} character(s) meet the saved-history and task-exposure requirements for a fair comparison.`;
     }
 
     const lowExposure = rows.filter(row => row.lowExposure)
@@ -340,6 +357,8 @@
     return {
       rows,
       outlier,
+      outlierStatus,
+      outlierStatusDetail,
       tiedLowestCount,
       lowExposure,
       comparableCount:comparable.length,

@@ -81,3 +81,8 @@ Continue to monitor Cloudflare D1 → Insights → Rows Read and Top Queries by 
 9. Watch Cloudflare D1 → Insights → Rows Read and Top Queries by Rows Read. Compare against the same period and a similar number of open tabs.
 
 No live production D1 test, Discord OAuth test, or browser visual test was performed while preparing this package.
+
+
+## Follow-up UI and diagnostics refinements (still r02)
+
+The package also includes a clearer historical outlier status, a wider compact member Tracker report with lazy task-detail rendering, and a top-bar Online Roster toggle whose minimize control fully hides the panel. These are frontend-only changes. Do not run a D1 migration or change existing bindings/secrets.

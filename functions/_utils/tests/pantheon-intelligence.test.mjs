@@ -53,6 +53,7 @@ assert.equal(analysis.rows.find(row => row.name === 'SmallPool').comparable, fal
 assert.ok(analysis.outlier, 'the helper identifies a sustained weighted outlier among comparable characters');
 assert.equal(analysis.outlier.name, 'Main', 'the character missing most of its eligible task pool is the outlier, not the four-task character missing one low-value task');
 assert.equal(analysis.outlier.supportingWeeks, 3, 'outlier requires repeated weekly evidence');
+assert.equal(analysis.outlierStatus, 'reliable-outlier', 'the helper exposes a positive evidence status when the thresholds are met');
 assert.ok(analysis.outlier.weightedRate < analysis.outlier.cohortMedian);
 
 // N/A / opt-out is excluded from the denominator, not counted as a missed task.
@@ -79,6 +80,7 @@ const smallCohort = engine.analyzeRoster({
   taskWeight:weights
 });
 assert.equal(smallCohort.outlier, null, 'one saved week is not enough evidence for an outlier');
+assert.equal(smallCohort.outlierStatus, 'insufficient-comparable-roster', 'the helper explains when the archived comparison cohort is too small');
 
 // The live-week pulse changes as new current checkmarks arrive, but it is never
 // merged into completed-week history or labelled a failed-attempt result.
@@ -148,6 +150,7 @@ const tiedResult = engine.analyzeRoster({
 });
 assert.equal(tiedResult.outlier, null, 'a four-way tie cannot be presented as a unique outlier');
 assert.equal(tiedResult.tiedLowestCount, 4, 'the helper reports the size of the lowest-score tie');
+assert.equal(tiedResult.outlierStatus, 'tied-lowest', 'the helper explains why a tied lowest score is not a unique outlier');
 
 // The historical model learns a multi-week slope rather than relying only on the latest swing.
 const trendArchives = [

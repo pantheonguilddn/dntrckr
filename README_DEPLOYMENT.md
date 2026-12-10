@@ -1,7 +1,5 @@
-Pantheon Tools v1.7.0-r02
+# Deployment — Pantheon Tools v1.7.0-r02
 
-Extract the complete `Pantheon_Tools_v1.7.0-r02_GITHUB_PACKAGE.zip` contents into your existing `pantheonguilddn/dntrckr` clone, preserving `.git` and repository-only files. Deploy `index.html`, `pantheon-intelligence.js`, and `version.json` together. Review the changes, commit, and push to the Cloudflare Pages production branch.
+Deploy the complete v1.7.0-r02 package to the existing Cloudflare Pages project `dntrckr`. Keep the current D1 binding, Discord OAuth configuration, secrets, and environment variables unchanged. This package requires no D1 migration.
 
-Verify `/version.json` reports `1.7.0-r02` and the browser title reports `Pantheon Tools v1.7.0-r02`. Keep the existing Pages project, D1 database and `PANTHEON_DB` binding, Discord OAuth configuration, and secrets. Do not clear browser storage, reset D1, or run destructive SQL.
-
-This release retains the read-only member Tracker preview and task-weighted, N/A-aware Activity Insights. It corrects unequal-duration momentum comparisons by normalizing observed windows to a 24-hour pace and refreshes Overview insights locally every five minutes while preserving the carousel's slide and pause state. The helper makes no additional API or D1 requests. See `Pantheon_Tools_v1.7.0-r02_GITHUB_DEPLOYMENT.md` for the full deployment and post-deployment checklist.
+After deployment, verify `https://dntrckr.pages.dev/version.json` reports build `1.7.0-r02` and version `v1.7.0-r02`. Deploy `index.html`, `pantheon-intelligence.js`, and `version.json` together as one release.

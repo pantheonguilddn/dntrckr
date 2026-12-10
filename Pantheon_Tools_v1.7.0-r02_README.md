@@ -43,7 +43,7 @@ The helper is deterministic, not a self-training machine-learning model. It adap
 
 ## Deployment consistency
 
-Deploy `index.html`, `pantheon-intelligence.js`, and `version.json` together as one Pages release. Do not mix files from previous r01/r02/r03 drafts. Keep the existing Pages project, D1 database, `PANTHEON_DB` binding, Discord OAuth configuration, and secrets. Do not clear browser storage, reset D1, or run destructive SQL.
+Deploy `index.html`, `pantheon-intelligence.js`, and `version.json` together as one Pages release. Do not mix files from earlier release drafts. Keep the existing Pages project, D1 database, `PANTHEON_DB` binding, Discord OAuth configuration, and secrets. Do not clear browser storage, reset D1, or run destructive SQL.
 
 ## Validation performed
 
@@ -52,3 +52,11 @@ Deploy `index.html`, `pantheon-intelligence.js`, and `version.json` together as 
 - The local read-budget test verifies the helper contains no network or D1 access and checks the Overview refresh is local, throttled to five minutes, and preserves carousel state.
 - All Cloudflare Pages Function JavaScript files and all inline application scripts passed syntax checks.
 - The production backend and schema files were not changed in this revision. Live Discord OAuth, production D1 billing, and browser visual behavior were not tested during packaging.
+
+
+## Follow-up refinements (still v1.7.0-r02)
+
+- Outlier diagnostics now explain why no reliable outlier was declared: insufficient comparable archived history, tied lowest scores, a gap below the materiality threshold, or insufficient repeated-week support. The current reset week remains a separate live-progress signal and is not misrepresented as a completed historical week.
+- Member Tracker Preview is now a wider, one-page report layout with compact overall KPIs, next focus, and concise per-character progress. Task breakdowns are generated only when a viewer expands that character, reducing initial DOM size and rendering work for large rosters.
+- The Online Roster no longer has a dedicated left navigation-rail icon. It is opened from a compact top-bar control; its minimize button now hides the pane, matching an unchecked toggle rather than leaving a narrow clutter strip.
+- No backend Functions, D1 schema, authentication, session, or API behavior changed.
