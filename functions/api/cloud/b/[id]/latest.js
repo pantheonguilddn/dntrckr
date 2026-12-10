@@ -53,6 +53,13 @@ export async function onRequestGet(context) {
     const responseRecord = resolvedId === MAIN_ID
       ? (hasLedgerAccess(session, decoded) ? encodePantheonCompactRecord(decoded) : redactLedgerRecord(decoded))
       : packed;
-    return jsonResponse({ metadata: { id: requestedId, name: row.name, private: true, updatedAt: row.updated_at, recordUpdatedAt:Number(row.updated_at)||0, characterStorageUpdatedAt, characterStorageRevision }, record: responseRecord });
+    const timingSnapshotCache = resolvedId === MAIN_ID
+      ? (decoded?.__pantheonTimingHydrationCacheHit === true ? 'HIT' : 'MISS')
+      : 'SKIP';
+    return jsonResponse(
+      { metadata: { id: requestedId, name: row.name, private: true, updatedAt: row.updated_at, recordUpdatedAt:Number(row.updated_at)||0, characterStorageUpdatedAt, characterStorageRevision }, record: responseRecord },
+      200,
+      { 'X-Pantheon-Timing-Snapshot-Cache':timingSnapshotCache }
+    );
   } catch (_) { return jsonResponse({ message: 'Stored record is corrupt.' }, 500); }
 }

@@ -12,6 +12,68 @@ export function taskKey(value) {
 
 let characterStorageSchemaPromise = null;
 let characterResetSchemaPromise = null;
+// Completion timing is shared guild-wide. Full snapshots can be requested by every
+// signed-in tab, so repeatedly scanning the same 42-day timing window is wasteful.
+// Cache the timing slice at the edge for five minutes; its captured storage revision
+// is returned to clients so /changes can replay edits made after the cached snapshot.
+let characterTimingHydrationInFlight = null;
+
+async function loadHydratedCompletionTiming(db, { cutoff, clearedAt, revision, migrationAt }) {
+  const effectiveCutoff = Math.max(Number(cutoff) || 0, Number(clearedAt) || 0);
+  const edgeCache = globalThis.caches?.default;
+  const cacheKey = new Request(`https://pantheon-internal.invalid/__pantheon-cache/completion-timing-hydration/v1/${Number(migrationAt) || 0}/${Number(clearedAt) || 0}`);
+
+  if (edgeCache) {
+    try {
+      const cached = await edgeCache.match(cacheKey);
+      if (cached) {
+        const payload = await cached.json();
+        if (Array.isArray(payload?.rows) && Number.isSafeInteger(Number(payload?.revision))) {
+          return {
+            rows:payload.rows,
+            revision:Math.min(Number(payload.revision) || 0, Number(revision) || 0),
+            cacheHit:true
+          };
+        }
+      }
+    } catch (_) { /* An edge-cache miss must never block the authoritative D1 read. */ }
+  }
+
+  if (characterTimingHydrationInFlight?.cacheKey === cacheKey.url) {
+    return await characterTimingHydrationInFlight.promise;
+  }
+
+  const promise = (async () => {
+    const result = await db.prepare(`
+      SELECT o.character_name, t.week_key, t.task_key, t.task_name, t.state, t.at, t.owner_key,
+             d.task_name AS definition_name
+      FROM character_completion_timing t
+      JOIN character_owners o ON o.character_key = t.character_key
+      LEFT JOIN tracker_task_definitions d ON d.task_key = t.task_key
+      WHERE t.at >= ?
+    `).bind(effectiveCutoff).all();
+    const payload = {
+      revision:Number(revision) || 0,
+      rows:Array.isArray(result?.results) ? result.results : []
+    };
+
+    if (edgeCache) {
+      try {
+        const response = new Response(JSON.stringify(payload), {
+          headers:{ 'Content-Type':'application/json; charset=utf-8', 'Cache-Control':'public, s-maxage=300' }
+        });
+        await edgeCache.put(cacheKey, response);
+      } catch (_) { /* The D1 result remains usable if the Cache API is unavailable. */ }
+    }
+    return { ...payload, cacheHit:false };
+  })();
+  characterTimingHydrationInFlight = { cacheKey:cacheKey.url, promise };
+  try {
+    return await promise;
+  } finally {
+    if (characterTimingHydrationInFlight?.promise === promise) characterTimingHydrationInFlight = null;
+  }
+}
 
 // This is a read-only hot-path helper. Schema/table creation belongs to the one-time
 // administrator provisioning path below, never to status, changes, or checkbox saves.
@@ -244,11 +306,11 @@ export async function hydrateCharacterProgress(env, record) {
   let state;
   try { state = await getCharacterStorageState(env); } catch (_) { return record; }
   if (Number(state?.migration_complete) !== 1) return record;
+  // Timing may come from a cached snapshot. Its older revision is intentional:
+  // clients use that cursor to request /changes and replay every edit made since it.
+  // Other hydrated tables may already be newer; replaying their deltas is idempotent.
   Object.defineProperty(record, '__pantheonCharacterStorageUpdatedAt', {
     value: Number(state?.updated_at) || 0, configurable: true, enumerable: false
-  });
-  Object.defineProperty(record, '__pantheonCharacterStorageRevision', {
-    value: Number(state?.revision) || 0, configurable: true, enumerable: false
   });
   const cellRows = await env.PANTHEON_DB.prepare(`
     SELECT o.character_name, c.task_key, c.task_name, c.state, c.note, c.updated_at, c.device_id, t.task_name AS definition_name
@@ -271,15 +333,19 @@ export async function hydrateCharacterProgress(env, record) {
   const completionTiming = {};
   const cutoff = Date.now() - 42 * 24 * 60 * 60 * 1000;
   const clearedAt = Math.max(Number(record?.settings?.analyticsHistoryClearedAt) || 0, Number(state?.analytics_history_cleared_at) || 0);
-  const timingRows = await env.PANTHEON_DB.prepare(`
-    SELECT o.character_name, t.week_key, t.task_key, t.task_name, t.state, t.at, t.owner_key, d.task_name AS definition_name
-    FROM character_completion_timing t
-    JOIN character_owners o ON o.character_key = t.character_key
-    LEFT JOIN tracker_task_definitions d ON d.task_key = t.task_key
-    WHERE t.at >= ? AND t.at >= ?
-    ORDER BY t.week_key, o.character_name
-  `).bind(cutoff, clearedAt).all();
-  for (const row of timingRows.results || []) {
+  const timingSnapshot = await loadHydratedCompletionTiming(env.PANTHEON_DB, {
+    cutoff,
+    clearedAt,
+    revision:Number(state?.revision) || 0,
+    migrationAt:Number(state?.migration_at) || 0
+  });
+  Object.defineProperty(record, '__pantheonCharacterStorageRevision', {
+    value:Number(timingSnapshot.revision) || 0, configurable:true, enumerable:false
+  });
+  Object.defineProperty(record, '__pantheonTimingHydrationCacheHit', {
+    value:timingSnapshot.cacheHit === true, configurable:true, enumerable:false
+  });
+  for (const row of timingSnapshot.rows || []) {
     const characterName = String(row.character_name || '').trim();
     const taskName = String(row.task_name || row.definition_name || row.task_key || '').trim();
     const weekKey = String(row.week_key || '');

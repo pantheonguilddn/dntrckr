@@ -73,7 +73,7 @@ Each `/api/presence` GET calls `listAuthorizedUsers()`. That query reads up to 1
 
 Important correction to the initial estimate: 100 tabs polling every five minutes means up to 28,800 HTTP list requests and about 2.88M member-row slots in returned payloads per day. **Those are not 28,800 D1 executions or 2.88M billed D1 row reads.** The shipped r02 presence endpoint already stored the response in `caches.default` for 60 seconds per Cloudflare data centre, so many HTTP requests were cache hits. Actual D1 list-query executions depend on request timing, cache-colo distribution, and cache availability. The earlier returned-row estimate must not be used as a production Rows Read estimate and does not prove that Presence alone caused the 13.66M figure.
 
-The panel polling was still needless when closed and is now disabled unless explicitly opened. The previous profile GET scan was also removed. The remaining exact source of 13.66M has not been proven without the account's D1 Top Queries by Rows Read data.
+The panel polling was still needless when closed and is now disabled unless explicitly opened. The previous profile GET scan was also removed. The subsequent production query evidence identified the completion-timing full-snapshot scan as a major contributor; see the incident-specific section below. Other query rows are still needed to attribute any remaining share of the overall total.
 
 ### Current r02 repair
 
@@ -92,11 +92,11 @@ The panel remains available from the left rail, and its header × still closes t
 - `read-amplification-containment.test.mjs` asserts that sign-in does not start guild-list polling, the full roster is fetched only when the panel opens, polling runs only while the panel is visible, and focus/resume skips full-list fetches when closed.
 - `presence-write-budget.test.mjs` asserts the five-minute response cache and zero D1 calls on a warm roster cache hit.
 - `community-directory-cache.test.mjs` asserts the five-minute minimal directory cache and excludes private Tracker cells and ledger data.
-- The complete suite currently passes: 18 top-level tests across 14 test files.
+- At that audit stage, the complete suite passed 18 top-level tests across 14 test files. The timing-hydration regression below adds the 19th top-level test across 15 files.
 
 ### Remaining limits
 
-This repair substantially reduces source-level fan-out but does not establish the actual historic reason for every production read. It cannot reverse the 13.66M reads already counted. If the deployed Top Queries view still shows high reads after this fix has been live for a representative interval, inspect the actual leading SQL query before changing additional polling or sync paths. No schema change or D1 data reset is part of this repair.
+The Online Roster repair reduces unnecessary whole-guild requests, but production query evidence later identified a separate and substantially larger full-snapshot timing-history scan. That evidence and its targeted repair are recorded below. Neither repair can reverse rows already read. No schema change or D1 data reset is part of these changes.
 
 
 ## D1 usage interpretation and remaining attribution
@@ -105,4 +105,36 @@ Cloudflare's `rowsRead` metric counts rows read/scanned by SQL statements, not H
 
 The main recurring candidate beyond Presence is the shared Tracker revision-status request: it runs every 120 seconds in visible Tracker tabs. Its SQL reads are small indexed lookups, but the earlier 10-second cache could miss for staggered tabs. The 30-second cache now coalesces more of those requests. Full `hydrateCharacterProgress()` queries scan current `character_task_cells` and recent timing/activity rows only when a full snapshot is fetched (startup without a trusted cursor, or a real full-record change/fallback); this must not become a recurring polling path. The `/api/cloud/.../changes` endpoint is incremental and only runs when the status revision reports newer character data.
 
-No source inspection can identify which statement produced the actual 13.66M production total. The decisive evidence is D1 Insights → Top Queries by Rows Read for the same usage window, including each statement's executions and rows read. Until that evidence is available, do not attribute the full overrun to Presence or declare the read budget solved.
+The user subsequently supplied the leading D1 Insights query, confirming the completion-timing hydration scan as a major contributor. The supplied row is documented below; the remaining rows in the Top Queries table are still needed to determine whether other statements also account for a material share of the total.
+
+## r02 completion-timing hydration hotspot — production query evidence supplied 2026-12-11
+
+The user supplied the highest D1 Insights query for the current spike. Its shape matched the exact SQL in `hydrateCharacterProgress()` in `functions/_utils/character-storage.js`:
+
+```sql
+SELECT o.character_name, t.week_key, t.task_key, t.task_name, t.state, t.at,
+       t.owner_key, d.task_name AS definition_name
+FROM character_completion_timing t
+JOIN character_owners o ON o.character_key = t.character_key
+LEFT JOIN tracker_task_definitions d ON d.task_key = t.task_key
+WHERE t.at >= ? AND t.at >= ?
+ORDER BY t.week_key, o.character_name
+```
+
+The user-reported query metrics were 13.14M Rows Read across 1,174 executions (48.37% in the displayed query report). That is approximately 11,192 rows read per execution. The matching function is invoked by both the canonical full-snapshot `/api/cloud/b/pantheon-main/latest` route and the canonical full-record GET route. Consequently, every full snapshot reread the same guild-wide last-42-day completion-timing slice. This is the directly evidenced read amplifier; the earlier Online Roster explanation was not the explanation for this top query.
+
+### Repair included in the same r02 label
+
+- Consolidated the two identical lower-bound checks into one `t.at >= MAX(42-day cutoff, analytics-history-cleared timestamp)` condition.
+- Removed the SQL `ORDER BY`; the result is immediately folded into a keyed JavaScript object, so ordering is unnecessary.
+- Added a shared five-minute Cloudflare Cache API entry for the guild-wide timing slice, keyed by migration generation and analytics-clear timestamp.
+- Added an in-isolate in-flight promise so concurrent cache misses do not independently execute the same timing query.
+- The cache payload retains the character-storage revision captured when the timing rows were loaded. When a full snapshot reuses older cached timing rows, it returns that older revision cursor. The existing incremental `/changes` path therefore replays cell/timing/activity changes committed since the cached snapshot. This is deliberate and avoids silently treating stale timing data as current.
+- Full-snapshot responses expose `X-Pantheon-Timing-Snapshot-Cache: HIT|MISS` for post-deployment verification.
+- No D1 schema, index, stored data, account binding, authentication, or migration changes are required.
+
+`completion-timing-hydration-cache.test.mjs` verifies that a cold hydration performs the timing query once, a warm hydration performs no second timing query, the cached cursor remains older when the storage revision advances, and the query no longer has the duplicated lower bound or unnecessary sort.
+
+### Expected impact and remaining verification
+
+The user's reported query averaged about 11.2k rows read per execution. Within one Cloudflare data centre, repeated full snapshots during the five-minute cache lifetime should reuse one timing slice rather than each triggering that same scan. Cache entries are data-centre-local, and each deployment has its own Worker-version cache namespace; the actual post-deploy hit rate must be verified from the `X-Pantheon-Timing-Snapshot-Cache` header and D1 Insights. The cache cannot reverse any rows already read, and this fix does not assert that no other high-read query exists. After deployment, recheck Top Queries by Rows Read over a comparable time window; any newly exposed second-place query should be investigated next.
