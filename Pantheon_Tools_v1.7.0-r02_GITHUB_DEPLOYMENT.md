@@ -1,5 +1,7 @@
 # Pantheon Tools 1.7.0-r02 — GitHub deployment
 
+> This is a same-version r02 repair package. The version markers intentionally remain `1.7.0-r02`; deploy this complete package over the currently deployed r02 files. It includes a targeted `functions/api/community/profile.js` read-amplification fix.
+
 ## Deploy
 
 1. Download and extract `Pantheon_Tools_v1.7.0-r02_GITHUB_PACKAGE.zip`.
@@ -11,7 +13,7 @@ Example:
 
 ```bash
 git add -A
-git commit -m "Pantheon Tools 1.7.0-r02 - normalize live insights momentum"
+git commit -m "Pantheon Tools 1.7.0-r02 - fix member profile D1 read amplification"
 git push origin main
 ```
 
@@ -27,7 +29,7 @@ Replace `main` if the production branch has a different name. Cloudflare Pages s
 }
 ```
 
-Also confirm the page title reads `Pantheon Tools v1.7.0-r02`. The title, application marker, and manifest must all match.
+Also confirm the page title reads `Pantheon Tools v1.7.0-r02`. The title, application marker, and manifest must all match. Because this is a same-version repair, the release checker will not detect it as a newer build. After the Pages deployment is successful, perform one hard refresh (`Ctrl+F5`) in the browser to load the repaired Function and frontend. Do not clear local storage or delete sessions.
 
 ## Important release consistency note
 
@@ -52,7 +54,7 @@ The insight helper is deterministic. It adapts as current-week checkmarks arrive
 
 The release retains the **View Tracker** action on another member's Online profile. The preview shows that member's current character progress, weekly activity, next focus, and up to five saved weekly archive snapshots. It is read-only and omits bounty assignments/notes, task notes, account identifiers, private ledger data, and edit controls.
 
-This feature uses the already-hydrated Tracker snapshot and existing profile endpoint. It requires no D1 schema change, manual SQL, new API route, binding, or additional environment variable. No progress-save endpoint is called by the preview.
+The preview calculates progress from the already-hydrated Tracker snapshot in the browser. The member profile endpoint now only returns bio/banner fields; it no longer scans `character_owners`/`character_task_cells` for a duplicate activity calculation. It requires no D1 schema change, manual SQL, new API route, binding, or additional environment variable. No progress-save endpoint is called by the preview.
 
 ## Preserved configuration and data
 
@@ -64,7 +66,7 @@ This feature uses the already-hydrated Tracker snapshot and existing profile end
 
 ## D1/read-budget impact
 
-The Activity Insights helper is a static browser-side calculation over `cloudData` already loaded by the Tracker. It contains no network, Cache API, IndexedDB, or D1 access. The five-minute Overview refresh only reruns this in-memory calculation and does not fetch data. No Cloudflare Function or SQL schema changes are included. Existing r01 polling and cache workload remains unchanged; this release does not guarantee that the pre-existing production workload can never exhaust a daily allowance.
+The Activity Insights helper is a static browser-side calculation over `cloudData` already loaded by the Tracker. It contains no network, Cache API, IndexedDB, or D1 access. The five-minute Overview refresh only reruns this in-memory calculation and does not fetch data. The one intentional backend adjustment is `functions/api/community/profile.js`: the profile GET no longer scans per-character task cells, repeats an allowlist lookup already enforced by middleware, or runs table DDL. Bio/banner lookup remains one indexed read on a cold profile cache and is cached for 60 seconds at each edge; the browser memoizes it for five minutes. The full cold profile API path can require a session lookup, a shared directory-row lookup, and a bio/banner-row lookup; warm caches suppress repeat reads. Existing r01 polling and cache workload remains unchanged. This source-level fix does not guarantee that unrelated production queries cannot exhaust the daily allowance, and it cannot undo rows already read in the current quota window.
 
 Continue to monitor Cloudflare D1 → Insights → Rows Read and Top Queries by Rows Read after deployment.
 
@@ -80,9 +82,16 @@ Continue to monitor Cloudflare D1 → Insights → Rows Read and Top Queries by 
 8. Verify the forum GIF, Salary Calculator Clear button, Events banner, and other existing features.
 9. Watch Cloudflare D1 → Insights → Rows Read and Top Queries by Rows Read. Compare against the same period and a similar number of open tabs.
 
-No live production D1 test, Discord OAuth test, or browser visual test was performed while preparing this package.
+No live production D1 test, Discord OAuth test, or browser visual test was performed while preparing this package. After deploying the full ZIP, inspect D1 → Insights → Top Queries by Rows Read to verify the profile route is no longer a leading reader and identify any other remaining top query.
 
 
 ## Follow-up UI and diagnostics refinements (still r02)
 
 The package also includes a clearer historical outlier status, a wider compact member Tracker report with lazy task-detail rendering, and a top-bar Online Roster toggle whose minimize control fully hides the panel. These are frontend-only changes. Do not run a D1 migration or change existing bindings/secrets.
+
+
+### Member profile D1 read hotfix
+
+The member profile GET endpoint no longer queries `character_owners`/`character_task_cells` to calculate weekly activity on every profile open. Activity and next focus are calculated locally from the Tracker snapshot already loaded in the browser. The GET route also relies on the existing authenticated Pages middleware rather than repeating an enabled-user lookup, and profile bio/banner data is cached for 60 seconds at each edge and five minutes in the browser. Profile-table DDL remains restricted to the profile save path. The regression test covers the whole request path: on a fully cold edge it expects one session lookup, one shared directory lookup, and one profile-row lookup; with all caches warm, a repeat request adds zero D1 statements.
+
+This closes an avoidable row-read amplifier on the Online member profile path. It is the only Cloudflare Function source changed in this hotfix; `schema.sql`, auth/session handling, presence, Tracker status, and incremental change routes are unchanged. It does not prove the live database's complete read usage; confirm D1 Insights after deploying the complete package.

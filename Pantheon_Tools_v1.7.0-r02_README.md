@@ -32,12 +32,12 @@ The helper is deterministic, not a self-training machine-learning model. It adap
 - Online guild members can open another member's profile and select **View Tracker** to inspect that member's registered character progress.
 - The preview shows current weekly completion, next focus, up to five archived weeks, and task status grouped by character and category.
 - It is strictly read-only and omits task notes, bounty assignments/notes, account identifiers, private ledger information, and editing controls.
-- It reuses the hydrated Tracker snapshot and existing member-profile activity request. No additional endpoint, table, migration, secret, or binding is introduced.
+- It calculates activity and next focus from the already-hydrated Tracker snapshot in the browser. The profile API is used only for bio/banner fields; it no longer queries character owners or task cells to build a duplicate activity report.
 
 ## Preserved reliability and D1 behavior
 
-- The Cloudflare Pages Functions, API routes, authentication/session behavior, member directory cache, presence polling, tracker synchronization, owner-scoped writes, and `schema.sql` are unchanged from the preceding package source.
-- No new D1 query, API request, background network poll, table, index, migration, or binding is introduced.
+- Authentication/session behavior, member directory cache, presence polling, tracker synchronization, owner-scoped writes, and `schema.sql` are unchanged. The one intentional Function change is `functions/api/community/profile.js`, which removes the owner-scoped weekly activity scan and duplicate allowlist lookup from the profile GET path.
+- No new API route, table, index, migration, binding, or recurring network poll is introduced. The existing bio/banner lookup remains, but is cached for 60 seconds at the edge and five minutes in the browser.
 - `pantheon-intelligence.js` remains a static browser-side calculation over data already loaded in the current tab. The five-minute refresh only runs that local calculation when Overview is visible.
 - The release marker, document title, and `version.json` all identify `1.7.0-r02`. The existing single-source release guard derives the running build from `PANTHEON_TOOLS_VERSION`, waits for pending Tracker edits, and pauses rather than looping when an edge serves stale HTML.
 
@@ -47,11 +47,11 @@ Deploy `index.html`, `pantheon-intelligence.js`, and `version.json` together as 
 
 ## Validation performed
 
-- All 12 automated regression test files passed, including 15 test cases for member Tracker preview, weighted task gravity, low-exposure fairness, tie suppression, live-week progression, momentum-window normalization, carousel refresh-state preservation, D1 read budget, release marker consistency, and session/reset safeguards.
+- All 13 automated regression test files passed, including 16 test cases for member Tracker preview, weighted task gravity, low-exposure fairness, tie suppression, live-week progression, momentum-window normalization, carousel refresh-state preservation, profile D1 read budgets (including middleware session lookup), release marker consistency, and session/reset safeguards.
 - The regression case reproducing the hour-72 mismatch confirms that a 24-hour prior window and 48-hour recent window are normalized before momentum classification. A second case confirms equal per-day pace remains steady despite different raw totals.
-- The local read-budget test verifies the helper contains no network or D1 access and checks the Overview refresh is local, throttled to five minutes, and preserves carousel state.
+- The local read-budget tests verify the intelligence helper contains no network or D1 access, the Overview refresh is local and throttled to five minutes, and the profile endpoint no longer scans character/task cells. The integrated profile-path test expects three D1 statements on a fully cold edge (session, shared directory, bio/banner) and zero additional statements when all short caches are warm.
 - All Cloudflare Pages Function JavaScript files and all inline application scripts passed syntax checks.
-- The production backend and schema files were not changed in this revision. Live Discord OAuth, production D1 billing, and browser visual behavior were not tested during packaging.
+- `schema.sql` and all Cloudflare Functions except `functions/api/community/profile.js` remain unchanged from the preceding package. Live Discord OAuth, production D1 billing/Insights, and browser visual behavior were not tested during packaging.
 
 
 ## Follow-up refinements (still v1.7.0-r02)
@@ -60,3 +60,10 @@ Deploy `index.html`, `pantheon-intelligence.js`, and `version.json` together as 
 - Member Tracker Preview is now a wider, one-page report layout with compact overall KPIs, next focus, and concise per-character progress. Task breakdowns are generated only when a viewer expands that character, reducing initial DOM size and rendering work for large rosters.
 - The Online Roster no longer has a dedicated left navigation-rail icon. It is opened from a compact top-bar control; its minimize button now hides the pane, matching an unchecked toggle rather than leaving a narrow clutter strip.
 - No backend Functions, D1 schema, authentication, session, or API behavior changed.
+
+
+### Member profile D1 read hotfix
+
+The member profile GET endpoint no longer queries `character_owners`/`character_task_cells` to calculate weekly activity on every profile open. Activity and next focus are calculated locally from the Tracker snapshot already loaded in the browser. The GET route also relies on the existing authenticated Pages middleware rather than repeating an enabled-user lookup, and profile bio/banner data is cached for 60 seconds at each edge and five minutes in the browser. Profile-table DDL remains restricted to the profile save path. The integrated regression test covers middleware session validation as well: a completely cold edge uses at most three D1 statements (session, shared directory, bio/banner), while a fully warm repeat uses zero additional statements.
+
+This closes an avoidable row-read amplifier on the Online member profile path. It does not prove the live database's complete read usage; confirm D1 Insights after deploying the complete package.

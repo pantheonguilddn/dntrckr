@@ -7,10 +7,11 @@ import vm from 'node:vm';
 const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, '../../..');
 const html = readFileSync(resolve(root, 'index.html'), 'utf8');
-const start = html.indexOf('        function getGuildTrackerPreviewMember(');
-const end = html.indexOf('        async function loadGuildMemberExtras(profile) {', start);
-assert.ok(start >= 0 && end > start, 'member tracker preview helpers are present');
-const source = html.slice(start, end);
+const activityStart = html.indexOf('        function getGuildMemberLocalActivity(profile) {');
+const previewStart = html.indexOf('        function getGuildTrackerPreviewMember(');
+const end = html.indexOf('        async function loadGuildMemberExtras(profile) {', previewStart);
+assert.ok(activityStart >= 0 && previewStart > activityStart && end > previewStart, 'member tracker preview helpers are present');
+const source = html.slice(activityStart, html.indexOf('        function renderGuildSocialProfile(profile) {', activityStart)) + html.slice(previewStart, end);
 
 const member = {
   id: 'member-42', name: 'Mysteln Owner', note:'SENSITIVE_MEMBER_NOTE',

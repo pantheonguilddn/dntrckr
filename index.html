@@ -9499,6 +9499,10 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
         let guildSocialActiveProfile = null;
         let guildSocialView = 'profile';
         let guildTrackerPreviewMode = false;
+        // Public profile extras are immutable per member for this browser session unless
+        // the owner edits their own profile. Reopening a member card must not refetch D1.
+        const guildMemberExtrasCache = new Map();
+        const guildMemberExtrasPending = new Map();
 
         function renderOnlinePresence(users, status = '') {
             const list = document.getElementById('online-presence-list');
@@ -9656,6 +9660,76 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
             openModal('guild-social-modal');
             loadGuildMemberExtras(profile);
         }
+        function getGuildMemberLocalActivity(profile) {
+            const member = getGuildTrackerPreviewMember(profile);
+            if (!member || !cloudData?.cells || typeof cloudData.cells !== 'object') return null;
+            const configuredCategories = Array.isArray(cloudData?.settings?.categories) ? cloudData.settings.categories : [];
+            const bountyTasks = new Set(configuredCategories
+                .filter(category => String(category?.name || '').toLocaleLowerCase().includes('bounty'))
+                .flatMap(category => Array.isArray(category?.tasks) ? category.tasks : [])
+                .map(task => String(task || '').trim().normalize('NFKC').toLocaleLowerCase()));
+            const extraTasks = new Set((Array.isArray(cloudData?.settings?.extraDungeonTasks) ? cloudData.settings.extraDungeonTasks : [])
+                .map(task => String(task || '').trim().normalize('NFKC').toLocaleLowerCase()));
+            const seenTasks = new Set();
+            const tasks = [];
+            configuredCategories.filter(category => String(category?.group || '') === 'Weeklies').forEach(category => {
+                (Array.isArray(category?.tasks) ? category.tasks : []).forEach(rawTask => {
+                    const task = String(rawTask || '').trim();
+                    const key = task.normalize('NFKC').toLocaleLowerCase();
+                    if (!task || !key || seenTasks.has(key) || bountyTasks.has(key) || extraTasks.has(key)) return;
+                    seenTasks.add(key);
+                    tasks.push(task);
+                });
+            });
+            if (!tasks.length) return { activitySnapshot:null, nextFocus:null, taskNames:[] };
+
+            const names = getMemberTrackedCharacterNames(member);
+            const profiles = Array.isArray(member.characterProfiles) ? member.characterProfiles : [];
+            const mainProfile = profiles.find(item => item?.isMain === true);
+            const mainName = identityMatchKey(mainProfile?.name || mainProfile?.ign || '');
+            const orderedNames = names.map((name,index) => ({ name, index, isMain:!!mainName && identityMatchKey(name) === mainName }))
+                .sort((a,b) => Number(b.isMain) - Number(a.isMain) || a.index - b.index);
+            let completed = 0, eligible = 0, excluded = 0;
+            let focusCharacter = null;
+            let focusTasks = [];
+            const weights = cloudData?.settings?.lootWeights && typeof cloudData.settings.lootWeights === 'object' ? cloudData.settings.lootWeights : {};
+
+            for (const character of orderedNames) {
+                const candidates = [];
+                tasks.forEach((task,index) => {
+                    const state = getCellState(character.name, task);
+                    if (state === 'excluded') { excluded++; return; }
+                    eligible++;
+                    if (state === 'done') { completed++; return; }
+                    const rawWeight = Number(weights[task] ?? weights[task.normalize('NFKC').toLocaleLowerCase()] ?? 3);
+                    candidates.push({ name:task, index, weight:Math.max(1,Math.min(5,Number.isFinite(rawWeight) ? rawWeight : 3)) });
+                });
+                if (!focusCharacter && candidates.length) {
+                    candidates.sort((a,b) => b.weight - a.weight || a.index - b.index);
+                    focusCharacter = character;
+                    focusTasks = candidates.slice(0,2).map(item => ({ name:item.name, priority:item.weight }));
+                }
+            }
+
+            const trackedCharacters = orderedNames.length;
+            const activitySnapshot = {
+                completed, eligible, excluded, trackedCharacters,
+                rate:eligible ? Math.round(completed / eligible * 100) : null
+            };
+            const mainIsTracked = orderedNames.some(item => item.isMain);
+            const nextFocus = eligible === 0
+                ? { unavailable:true, characterName:'', isMain:false, tasks:[], note:'No eligible weekly checks remain for this member in the current reset period.' }
+                : focusCharacter ? {
+                    characterName:focusCharacter.name,
+                    isMain:focusCharacter.isMain,
+                    tasks:focusTasks,
+                    note:focusCharacter.isMain
+                        ? 'Suggested from this character’s highest-priority unfinished weekly tasks.'
+                        : (mainIsTracked ? 'The main character has no remaining eligible weekly tasks. This is the next tracked character with unfinished tasks.' : (mainName ? 'The main character is not currently included in the Tracker. This is the next tracked character with unfinished tasks.' : 'Suggested from the first tracked character with unfinished weekly tasks.'))
+                } : { complete:true, characterName:'', isMain:false, tasks:[], note:'All eligible weekly checks are complete across tracked characters.' };
+            return { activitySnapshot, nextFocus, taskNames:tasks };
+        }
+
         function renderGuildSocialProfile(profile) {
             const host = document.getElementById('guild-social-profile-content');
             if (!host) return;
@@ -9663,8 +9737,9 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
             const online = profile?.online === true || profile?.online === 1;
             const main = profile?.mainCharacter;
             const other = Array.isArray(profile?.otherCharacters) ? profile.otherCharacters : [];
-            const activity = profile?.activitySnapshot && typeof profile.activitySnapshot === 'object' ? profile.activitySnapshot : null;
-            const focus = profile?.nextFocus && typeof profile.nextFocus === 'object' ? profile.nextFocus : null;
+            const localActivity = getGuildMemberLocalActivity(profile);
+            const activity = localActivity?.activitySnapshot || (profile?.activitySnapshot && typeof profile.activitySnapshot === 'object' ? profile.activitySnapshot : null);
+            const focus = localActivity?.nextFocus || (profile?.nextFocus && typeof profile.nextFocus === 'object' ? profile.nextFocus : null);
             const mainHtml = main
                 ? `<div class="guild-social-main-char"><strong>${escapeHTML(main.name || 'Main character')}</strong><span>${escapeHTML(main.job || 'Class not set')}</span></div>`
                 : '<div class="guild-social-empty guild-social-empty-inline">Main character not selected yet.</div>';
@@ -9814,8 +9889,9 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
                         .filter(task => task && !bountyTaskNames.has(task.toLocaleLowerCase()) && !/\bbounty\b/i.test(task)))]
                 }))
                 .filter(category => category.tasks.length && !category.name.toLocaleLowerCase().includes('bounty'));
-            const weeklyTasks = getCompletionTaskNames(weeklyTaskNames);
-            const activity = profile?.activitySnapshot && typeof profile.activitySnapshot === 'object' ? profile.activitySnapshot : null;
+            const localActivity = getGuildMemberLocalActivity(profile);
+            const weeklyTasks = localActivity ? localActivity.taskNames : getCompletionTaskNames(weeklyTaskNames);
+            const activity = localActivity?.activitySnapshot || (profile?.activitySnapshot && typeof profile.activitySnapshot === 'object' ? profile.activitySnapshot : null);
             let completed = activity && Number.isFinite(Number(activity.completed)) ? Number(activity.completed) : 0;
             let eligible = activity && Number.isFinite(Number(activity.eligible)) ? Number(activity.eligible) : 0;
             if (!activity) {
@@ -9823,7 +9899,7 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
             }
             const activityRate = activity && activity.rate !== null && activity.rate !== undefined && Number.isFinite(Number(activity.rate))
                 ? Math.max(0,Math.min(100,Number(activity.rate))) : (eligible ? Math.round(completed / eligible * 100) : null);
-            const focus = profile?.nextFocus && typeof profile.nextFocus === 'object' ? profile.nextFocus : null;
+            const focus = localActivity?.nextFocus || (profile?.nextFocus && typeof profile.nextFocus === 'object' ? profile.nextFocus : null);
             const focusHtml = focus?.unavailable
                 ? '<span>No eligible weekly checks remain in this reset period.</span>'
                 : focus?.complete
@@ -9896,26 +9972,54 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
         async function loadGuildMemberExtras(profile) {
             const memberId = String(profile?.memberId || '');
             if (!memberId) return;
-            try {
+            const applyExtras = extras => {
+                Object.assign(profile, extras);
+                profile.__guildExtrasLoaded = true;
+                if (guildSocialActiveProfile && String(guildSocialActiveProfile.memberId || '') === memberId) {
+                    Object.assign(guildSocialActiveProfile, extras);
+                    guildSocialActiveProfile.__guildExtrasLoaded = true;
+                    if (guildTrackerPreviewMode && guildSocialView === 'tracker-preview') renderGuildTrackerPreview(guildSocialActiveProfile);
+                    else renderGuildSocialProfile(guildSocialActiveProfile);
+                }
+            };
+            const cachedEntry = guildMemberExtrasCache.get(memberId);
+            if (cachedEntry && Date.now() - Number(cachedEntry.cachedAt || 0) < 5 * 60 * 1000) {
+                applyExtras(cachedEntry.extras || cachedEntry);
+                return;
+            }
+            if (cachedEntry) guildMemberExtrasCache.delete(memberId);
+            const pending = guildMemberExtrasPending.get(memberId);
+            if (pending) { try { applyExtras(await pending); } catch (_) {} return; }
+
+            const request = (async () => {
                 const response = await fetch(`/api/community/profile?memberId=${encodeURIComponent(memberId)}`, { credentials:'same-origin', cache:'no-store' });
                 const data = await response.json().catch(() => ({}));
                 if (!response.ok) throw new Error(data.error || 'Member details unavailable.');
-                if (guildSocialActiveProfile !== profile) return;
-                profile.bio = String(data.bio || '');
-                profile.bannerDataUrl = String(data.bannerDataUrl || '');
-                profile.bannerTextMode = data.bannerTextMode === 'dark' ? 'dark' : 'light';
-                profile.activitySnapshot = data.activitySnapshot && typeof data.activitySnapshot === 'object' ? data.activitySnapshot : null;
-                profile.nextFocus = data.nextFocus && typeof data.nextFocus === 'object' ? data.nextFocus : null;
-                profile.isOwnProfile = data.isOwn === true;
-                if (guildTrackerPreviewMode && guildSocialView === 'tracker-preview') renderGuildTrackerPreview(profile);
-                else renderGuildSocialProfile(profile);
+                return {
+                    bio:String(data.bio || ''),
+                    bannerDataUrl:String(data.bannerDataUrl || ''),
+                    bannerTextMode:data.bannerTextMode === 'dark' ? 'dark' : 'light',
+                    // Activity is calculated from the already-hydrated local Tracker.
+                    activitySnapshot:null,
+                    nextFocus:null,
+                    isOwnProfile:data.isOwn === true
+                };
+            })();
+            guildMemberExtrasPending.set(memberId, request);
+            try {
+                const extras = await request;
+                guildMemberExtrasCache.set(memberId, { extras, cachedAt:Date.now() });
+                applyExtras(extras);
             } catch (error) {
                 const host = document.getElementById('guild-social-profile-content');
-                if (host && guildSocialActiveProfile === profile) {
-                    const note = document.createElement('p'); note.className = 'guild-social-profile-load-warning'; note.textContent = error.message || 'Bio and activity could not be loaded.'; host.appendChild(note);
+                if (host && guildSocialActiveProfile && String(guildSocialActiveProfile.memberId || '') === memberId) {
+                    const note = document.createElement('p'); note.className = 'guild-social-profile-load-warning'; note.textContent = error.message || 'Bio and profile details could not be loaded.'; host.appendChild(note);
                 }
+            } finally {
+                if (guildMemberExtrasPending.get(memberId) === request) guildMemberExtrasPending.delete(memberId);
             }
         }
+
         function guildProfileBlobToDataUrl(blob) {
             return new Promise((resolve, reject) => {
                 const reader = new FileReader();
@@ -10024,6 +10128,15 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
                 guildSocialActiveProfile.bio = String(data.bio || '');
                 guildSocialActiveProfile.bannerDataUrl = String(data.bannerDataUrl || '');
                 guildSocialActiveProfile.bannerTextMode = data.bannerTextMode === 'dark' ? 'dark' : 'light';
+                const memberId = String(guildSocialActiveProfile.memberId || '');
+                if (memberId) guildMemberExtrasCache.set(memberId, { cachedAt:Date.now(), extras:{
+                    bio:guildSocialActiveProfile.bio,
+                    bannerDataUrl:guildSocialActiveProfile.bannerDataUrl,
+                    bannerTextMode:guildSocialActiveProfile.bannerTextMode,
+                    activitySnapshot:null,
+                    nextFocus:null,
+                    isOwnProfile:true
+                }});
                 renderGuildSocialProfile(guildSocialActiveProfile);
             } catch (error) {
                 if (button) { button.disabled = false; button.textContent = 'Try again'; }

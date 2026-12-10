@@ -1,4 +1,4 @@
-import { jsonResponse } from '../../_utils/auth.js';
+import { jsonResponse, sha256 } from '../../_utils/auth.js';
 import { loadCommunityDirectory, findConfirmedMemberByDiscordId, findUniqueMemberById } from '../../_utils/community.js';
 
 let profileSchemaPromise = null;
@@ -29,134 +29,60 @@ async function ensureProfileTable(env) {
 async function getLinked(env, session) {
   const discordId = String(session?.discordId || '').trim();
   if (!discordId) return { error:'Authentication required.', status:401 };
+  // Cloudflare's /api middleware has already authenticated this session through
+  // sessions JOIN allowed_users with a.enabled = 1. Do not repeat that D1 read here.
   const directory = await loadCommunityDirectory(env);
   const members = directory.members;
   const member = findConfirmedMemberByDiscordId(members, discordId);
   if (!member) return { error:'Your Discord account is not linked to one unique Pantheon member profile.', status:409 };
-  const enabled = await env.PANTHEON_DB.prepare('SELECT enabled FROM allowed_users WHERE discord_id = ? LIMIT 1').bind(discordId).first();
-  if (!enabled || Number(enabled.enabled) !== 1) return { error:'Your Pantheon account is not enabled.', status:403 };
   return { discordId, members, record:directory.record, member };
 }
 
-function normalizeTaskKey(value) {
-  return String(value || '').normalize('NFKC').trim().toLocaleLowerCase();
+function memberProfileCacheKey(origin, discordId) {
+  return sha256(discordId).then(hash => new Request(`${origin}/__pantheon-cache/member-profile/${hash}`));
 }
 
-function getEligibleWeeklyTasks(record) {
-  const settings = record?.settings && typeof record.settings === 'object' ? record.settings : {};
-  const categories = Array.isArray(settings.categories) ? settings.categories : [];
-  const bountyTasks = new Set(categories
-    .filter(category => String(category?.name || '').toLocaleLowerCase().includes('bounty'))
-    .flatMap(category => Array.isArray(category?.tasks) ? category.tasks : [])
-    .map(normalizeTaskKey));
-  const extraTasks = new Set((Array.isArray(settings.extraDungeonTasks) ? settings.extraDungeonTasks : []).map(normalizeTaskKey));
-  const seen = new Set();
-  const tasks = [];
-  for (const category of categories) {
-    if (String(category?.group || '') !== 'Weeklies') continue;
-    for (const rawName of Array.isArray(category?.tasks) ? category.tasks : []) {
-      const name = String(rawName || '').trim().slice(0, 140);
-      const key = normalizeTaskKey(name);
-      if (!key || seen.has(key) || bountyTasks.has(key) || extraTasks.has(key)) continue;
-      seen.add(key);
-      tasks.push(name);
-    }
-  }
-  return tasks.slice(0, 250);
-}
-
-async function loadWeeklyActivity(env, target, record) {
-  const tasks = getEligibleWeeklyTasks(record);
-  if (!tasks.length) return { activitySnapshot:null, nextFocus:null };
-  const targetDiscordId = String(target?.profileConfirmedDiscordId || '').trim();
-  if (!targetDiscordId) return { activitySnapshot:null, nextFocus:null };
-
-  // Read only this member's tracked characters and the current eligible weekly task cells.
-  // The owner index and character/task primary key keep this bounded to one member.
-  const taskKeys = tasks.map(normalizeTaskKey);
-  const placeholders = taskKeys.map(() => '?').join(',');
-  const rows = await env.PANTHEON_DB.prepare(`
-    SELECT o.character_key, o.character_name, c.task_key, c.state
-    FROM character_owners o
-    LEFT JOIN character_task_cells c
-      ON c.character_key = o.character_key AND c.task_key IN (${placeholders})
-    WHERE o.owner_discord_id = ? AND o.active = 1 AND o.tracker_enabled = 1
-  `).bind(...taskKeys, targetDiscordId).all();
-
-  const characters = new Map();
-  const states = new Map();
-  for (const row of rows.results || []) {
-    const characterKey = String(row.character_key || '');
-    if (!characterKey) continue;
-    if (!characters.has(characterKey)) characters.set(characterKey, String(row.character_name || 'Character'));
-    const taskKey = normalizeTaskKey(row.task_key);
-    if (taskKey) states.set(`${characterKey}\u0000${taskKey}`, String(row.state || 'open'));
+async function loadPublicProfileFields({ request, env, discordId, waitUntil }) {
+  const edgeCache = globalThis.caches?.default;
+  const cacheKey = edgeCache ? await memberProfileCacheKey(new URL(request.url).origin, discordId) : null;
+  if (edgeCache && cacheKey) {
+    try {
+      const cached = await edgeCache.match(cacheKey);
+      if (cached) {
+        const payload = await cached.json();
+        if (payload && typeof payload === 'object') return { payload, cacheHit:true };
+      }
+    } catch (_) { /* Fall through to the authoritative profile row. */ }
   }
 
-  const settings = record?.settings && typeof record.settings === 'object' ? record.settings : {};
-  const weights = settings.lootWeights && typeof settings.lootWeights === 'object' ? settings.lootWeights : {};
-  const profiles = Array.isArray(target?.characterProfiles) ? target.characterProfiles : [];
-  const mainProfile = profiles.find(item => item?.isMain === true);
-  const mainName = normalizeTaskKey(mainProfile?.name || mainProfile?.ign || '');
-  const characterRows = [...characters.entries()].map(([key, name]) => ({
-    key, name, isMain:normalizeTaskKey(name) === mainName
-  })).sort((a,b) => Number(b.isMain) - Number(a.isMain) || a.name.localeCompare(b.name));
-
-  let completed = 0;
-  let excluded = 0;
-  const total = characterRows.length * tasks.length;
-  for (const character of characterRows) {
-    for (const task of tasks) {
-      const state = states.get(`${character.key}\u0000${normalizeTaskKey(task)}`) || 'open';
-      if (state === 'done') completed++;
-      else if (state === 'excluded') excluded++;
-    }
-  }
-  const eligible = Math.max(0, total - excluded);
-  const activitySnapshot = {
-    completed,
-    eligible,
-    excluded,
-    trackedCharacters:characterRows.length,
-    rate:eligible ? Math.round(completed / eligible * 100) : null
+  // This is intentionally the only profile-specific D1 read on the GET path.
+  // Weekly activity is calculated from the already-hydrated Tracker snapshot in
+  // the browser; scanning character_task_cells here duplicated the Tracker read.
+  const row = await env.PANTHEON_DB.prepare(
+    'SELECT bio, banner_data_url, banner_text_mode, updated_at FROM guild_member_profiles WHERE discord_id = ? LIMIT 1'
+  ).bind(discordId).first();
+  const payload = {
+    bio:String(row?.bio || ''),
+    bannerDataUrl:String(row?.banner_data_url || ''),
+    bannerTextMode:String(row?.banner_text_mode || 'light') === 'dark' ? 'dark' : 'light',
+    bioUpdatedAt:Number(row?.updated_at) || 0
   };
-
-  let focusCharacter = null;
-  let focusTasks = [];
-  for (const character of characterRows) {
-    const candidates = tasks.map((name, index) => {
-      const state = states.get(`${character.key}\u0000${normalizeTaskKey(name)}`) || 'open';
-      return { name, index, state, weight:Math.max(1, Math.min(5, Number(weights[name] ?? weights[normalizeTaskKey(name)] ?? 3) || 3)) };
-    }).filter(item => item.state !== 'done' && item.state !== 'excluded')
-      .sort((a,b) => b.weight - a.weight || a.index - b.index);
-    if (candidates.length) {
-      focusCharacter = character;
-      focusTasks = candidates.slice(0, 2).map(item => ({ name:item.name, priority:item.weight }));
-      break;
-    }
+  if (edgeCache && cacheKey) {
+    try {
+      const write = edgeCache.put(cacheKey, new Response(JSON.stringify(payload), {
+        headers:{ 'Content-Type':'application/json; charset=utf-8', 'Cache-Control':'public, s-maxage=60' }
+      }));
+      if (typeof waitUntil === 'function') waitUntil(write); else await write;
+    } catch (_) { /* Profile data remains available even when edge caching is unavailable. */ }
   }
-
-  const mainIsTracked = characterRows.some(character => character.isMain);
-  return {
-    activitySnapshot,
-    nextFocus:eligible === 0
-      ? { unavailable:true, characterName:'', isMain:false, tasks:[], note:'No eligible weekly checks remain for this member in the current reset period.' }
-      : focusCharacter ? {
-        characterName:focusCharacter.name,
-        isMain:focusCharacter.isMain,
-        tasks:focusTasks,
-        note:focusCharacter.isMain
-          ? 'Suggested from this character’s highest-priority unfinished weekly tasks.'
-          : (mainIsTracked ? 'The main character has no remaining eligible weekly tasks. This is the next tracked character with unfinished tasks.' : (mainName ? 'The main character is not currently included in the Tracker. This is the next tracked character with unfinished tasks.' : 'Suggested from the first tracked character with unfinished weekly tasks.'))
-      } : { complete:true, characterName:'', isMain:false, tasks:[], note:'All eligible weekly checks are complete across tracked characters.' }
-  };
+  return { payload, cacheHit:false };
 }
 
-export async function onRequestGet({ request, env, data }) {
+export async function onRequestGet(context) {
+  const { request, env, data, waitUntil } = context;
   try {
     const linked = await getLinked(env, data?.session);
     if (linked.error) return jsonResponse({ error:linked.error }, linked.status);
-    await ensureProfileTable(env);
     const memberId = String(new URL(request.url).searchParams.get('memberId') || '').trim();
     const target = memberId ? findUniqueMemberById(linked.members, memberId) : linked.member;
     if (!target) return jsonResponse({ error:'Member profile not found.' }, 404);
@@ -164,19 +90,18 @@ export async function onRequestGet({ request, env, data }) {
     if (!targetDiscordId || linked.members.filter(item => String(item.profileConfirmedDiscordId || '').trim() === targetDiscordId).length !== 1) {
       return jsonResponse({ error:'This member has not linked one unique Discord account.' }, 409);
     }
-    const bioRow = await env.PANTHEON_DB.prepare('SELECT bio, banner_data_url, banner_text_mode, updated_at FROM guild_member_profiles WHERE discord_id = ? LIMIT 1').bind(targetDiscordId).first();
-    let activity = { activitySnapshot:null, nextFocus:null };
-    try { activity = await loadWeeklyActivity(env, target, linked.record); } catch (_) { /* Keep the public profile available if player storage is still provisioning. */ }
+    const { payload, cacheHit } = await loadPublicProfileFields({ request, env, discordId:targetDiscordId, waitUntil });
     return jsonResponse({
       ok:true,
       memberId:String(target.id || ''),
-      bio:String(bioRow?.bio || ''),
-      bannerDataUrl:String(bioRow?.banner_data_url || ''),
-      bannerTextMode:String(bioRow?.banner_text_mode || 'light') === 'dark' ? 'dark' : 'light',
-      bioUpdatedAt:Number(bioRow?.updated_at) || 0,
-      ...activity,
+      ...payload,
+      // Progress is intentionally omitted from this endpoint. The authenticated
+      // Tracker already contains the shared read-only cell snapshot; the browser
+      // calculates activity locally rather than scanning D1 for every profile open.
+      activitySnapshot:null,
+      nextFocus:null,
       isOwn:String(targetDiscordId) === linked.discordId
-    });
+    }, 200, { 'X-Pantheon-D1-Cache':cacheHit ? 'HIT' : 'MISS' });
   } catch (error) {
     return jsonResponse({ error:`Could not load member details: ${String(error?.message || error).slice(0,180)}` }, 503);
   }
@@ -207,6 +132,16 @@ export async function onRequestPut({ request, env, data }) {
         banner_text_mode = excluded.banner_text_mode,
         updated_at = excluded.updated_at
     `).bind(linked.discordId, bio, bannerDataUrl, bannerTextMode, now).run();
+    // Refresh this edge's public-profile cache immediately after a successful save.
+    const edgeCache = globalThis.caches?.default;
+    if (edgeCache) {
+      try {
+        const key = await memberProfileCacheKey(new URL(request.url).origin, linked.discordId);
+        await edgeCache.put(key, new Response(JSON.stringify({ bio, bannerDataUrl, bannerTextMode, bioUpdatedAt:now }), {
+          headers:{ 'Content-Type':'application/json; charset=utf-8', 'Cache-Control':'public, s-maxage=60' }
+        }));
+      } catch (_) { /* The authoritative D1 write already succeeded. */ }
+    }
     return jsonResponse({ ok:true, bio, bannerDataUrl, bannerTextMode, updatedAt:now });
   } catch (error) {
     return jsonResponse({ error:`Could not save your bio: ${String(error?.message || error).slice(0,180)}` }, 503);

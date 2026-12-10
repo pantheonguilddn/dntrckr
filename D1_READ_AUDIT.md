@@ -44,9 +44,20 @@ The r02 `pantheon-intelligence.js` helper contains only pure calculations over a
 
 The Overview passes it the current in-memory `cloudData` cell states, existing `weeklyArchive` snapshots, configured task values, and timestamps already stored on those cells. The helper does not request `/api/cloud`, `/api/community/profile`, `/api/presence`, or any new endpoint. It does not write to D1 or modify Tracker state.
 
-The weighted and exposure-aware analysis, normalized momentum calculation, and five-minute Overview refresh add browser CPU work only. The refresh does not request data; it recalculates against the current in-memory Tracker snapshot and preserves the carousel state. The existing Cloudflare Function files, `schema.sql`, `_headers`, and server routes are unchanged from the preceding package source. The existing release auto-refresh block is retained; the HTML marker and manifest values are advanced together to r02.
+The weighted and exposure-aware analysis, normalized momentum calculation, and five-minute Overview refresh add browser CPU work only. The refresh does not request data; it recalculates against the current in-memory Tracker snapshot and preserves the carousel state. At this stage, the profile API still contained a separate member-activity scan; a follow-up regression review found and removed it, as documented below. All other Cloudflare Function files, `schema.sql`, and `_headers` remain unchanged from the preceding package source. The existing release auto-refresh block is retained; the HTML marker and manifest values identify r02.
 
 This is a source-level/read-path verification, not a measurement of live production Rows Read. Existing r01 polling and cache workload remains subject to the live account's number of tabs and request distribution.
 
 
 The momentum helper uses the actual observed hours in the prior and recent windows, scales both totals to a 24-hour pace, and withholds a comparison until both windows contain at least 24 observed hours and there are at least three timestamped current-week completions. This corrects the early-week hour-72 case where one window is only 24 hours and the other is 48 hours. The five-minute Overview refresh is visibility-gated and browser-local; it is skipped while the carousel is hovered or focused, and its current slide/pause state is restored when the insight content is refreshed.
+
+
+## r02 member-profile read regression found and fixed
+
+A follow-up review found an overlooked path not covered by the original helper-only test: opening an Online member profile called `/api/community/profile`, whose GET handler ran `loadWeeklyActivity()`. That query joined `character_owners` to `character_task_cells` and read every eligible weekly cell for the target member. It repeated on every profile open even though the Tracker page had already hydrated the shared cells. This could add hundreds or thousands of row reads per profile view depending on the member's registered characters and weekly task count.
+
+The r02 hotfix removes that query from the profile GET path. Current activity and next focus are now calculated in the browser from the already-hydrated, read-only Tracker snapshot. The route no longer repeats an `allowed_users` read because the Pages API middleware has already authenticated the session with `sessions JOIN allowed_users` and `a.enabled = 1`. The GET route no longer runs lazy profile-table DDL; DDL compatibility setup remains on the profile PUT path only. Bio/banner rows are cached for 60 seconds per edge, and the browser memoizes profile extras for five minutes per member.
+
+A new `member-profile-read-budget.test.mjs` exercises cold and warm GET requests: a cold profile fetch performs one profile-row D1 read after the shared directory is in edge cache; a warm fetch performs none. It also asserts there is no `character_task_cells` query in the profile endpoint and that local activity calculation is used. The new test covers the precise route omitted by the original read-budget suite.
+
+This is a source-level improvement, not a live D1 Insights measurement. Cloudflare D1 → Insights → Top Queries by Rows Read is still required to confirm whether this query was the sole production hotspot or whether a separate existing poll/hydration query also contributes.
