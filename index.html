@@ -1681,8 +1681,6 @@
 
 
 
-.pantheon-presence-toggle{min-height:32px!important;padding:6px 10px!important;font-size:.65rem!important;white-space:nowrap}
-.pantheon-presence-toggle.is-active{border-color:var(--pt-accent)!important;background:var(--pt-accent-soft)!important}
 #guild-social-modal .guild-social-modal-card.is-tracker-report{width:min(1240px,calc(100vw - 24px))!important;max-width:1240px!important;max-height:calc(100dvh - 24px)!important;padding:clamp(16px,2vw,24px)!important}
 #guild-social-modal .guild-social-modal-card.is-tracker-report #guild-social-profile-panel{overflow:auto;min-height:0}
 .pt-member-tracker-report{display:grid;gap:14px;min-width:0}
@@ -16137,6 +16135,7 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
   <button class="pantheon-r20-rail-link" type="button" data-r20-page="tracker-page" title="Weekly Tracker" aria-label="Weekly Tracker"><span aria-hidden="true">▦</span></button>
   <button class="pantheon-r20-rail-link" type="button" data-r20-page="team-builder-page" title="Team Builder" aria-label="Team Builder"><span aria-hidden="true">⚔</span></button>
   <button class="pantheon-r20-rail-link" type="button" data-r20-page="card-wiki-page" title="Card Database" aria-label="Card Database"><span aria-hidden="true">◇</span></button>
+  <button class="pantheon-r20-rail-link" type="button" data-r20-presence-toggle title="Guild Presence" aria-label="Guild Presence" aria-expanded="false"><span aria-hidden="true">◉</span></button>
   <div class="pantheon-r21-rail-divider" aria-hidden="true"></div>
   <button class="pantheon-r20-rail-link" type="button" data-r20-page="guild-forum-page" title="Guild Forum" aria-label="Guild Forum"><span aria-hidden="true">☷</span></button>
   <button class="pantheon-r20-rail-link" type="button" data-r20-page="salary-page" title="Salary Calculator" aria-label="Salary Calculator"><span aria-hidden="true">▤</span></button>
@@ -16154,13 +16153,20 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
    syncRail();
  }));
  rail.querySelector('[data-r20-help]').addEventListener('click',()=>{if(typeof window.openHelpModal==='function')window.openHelpModal('start');});
- // Presence is toggled from the top bar and minimized from its own header.
- const presenceButton=document.createElement('button');presenceButton.type='button';presenceButton.id='pantheon-presence-toggle';presenceButton.className='btn btn-secondary pantheon-presence-toggle';presenceButton.textContent='Online roster';presenceButton.setAttribute('aria-controls','online-presence-pane');presenceButton.setAttribute('aria-expanded','false');
- const topbarPlayer=$('.topbar-player');if(topbarPlayer)topbarPlayer.insertBefore(presenceButton,topbarPlayer.firstChild);
- function setPresenceOpen(open){pane.hidden=!open;pane.classList.toggle('pantheon-r24-presence-open',open);presenceButton.setAttribute('aria-expanded',String(open));presenceButton.classList.toggle('is-active',open);}
+ // The Online Roster remains accessible from its original left navigation tab.
+ // Its panel header control only closes the panel; it does not leave a collapsed strip.
+ const presenceButton=rail.querySelector('[data-r20-presence-toggle]');
+ function setPresenceOpen(open){
+   const isOpen=!!open;
+   pane.hidden=!isOpen;
+   pane.classList.toggle('pantheon-r24-presence-open',isOpen);
+   presenceButton.setAttribute('aria-expanded',String(isOpen));
+   presenceButton.classList.toggle('is-active',isOpen);
+ }
+ presenceButton.setAttribute('aria-controls','online-presence-pane');
  presenceButton.addEventListener('click',()=>setPresenceOpen(pane.hidden));
  const collapseButton=$('#online-presence-collapse',pane);
- if(collapseButton){collapseButton.textContent='×';collapseButton.setAttribute('aria-label','Minimize online roster');collapseButton.onclick=()=>setPresenceOpen(false);}
+ if(collapseButton){collapseButton.textContent='×';collapseButton.setAttribute('aria-label','Close online roster');collapseButton.setAttribute('title','Close online roster');collapseButton.onclick=()=>setPresenceOpen(false);}
  function syncRail(){
    const active=$$('.app-page').find(page=>!page.classList.contains('hidden-page'));
    rail.querySelectorAll('[data-r20-page]').forEach(button=>{

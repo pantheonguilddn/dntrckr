@@ -58,8 +58,8 @@ Deploy `index.html`, `pantheon-intelligence.js`, and `version.json` together as 
 
 - Outlier diagnostics now explain why no reliable outlier was declared: insufficient comparable archived history, tied lowest scores, a gap below the materiality threshold, or insufficient repeated-week support. The current reset week remains a separate live-progress signal and is not misrepresented as a completed historical week.
 - Member Tracker Preview is now a wider, one-page report layout with compact overall KPIs, next focus, and concise per-character progress. Task breakdowns are generated only when a viewer expands that character, reducing initial DOM size and rendering work for large rosters.
-- The Online Roster no longer has a dedicated left navigation-rail icon. It is opened from a compact top-bar control; its minimize button now hides the pane, matching an unchecked toggle rather than leaving a narrow clutter strip.
-- No backend Functions, D1 schema, authentication, session, or API behavior changed.
+- The Online Roster button remains on the left navigation rail (Guild Presence icon). The panel-header × now closes/hides the entire roster, matching an unchecked toggle rather than leaving a narrow collapsed strip.
+- No additional backend Functions, D1 schema, authentication, session, or API changes were made for the left-rail UI correction.
 
 
 ### Member profile D1 read hotfix

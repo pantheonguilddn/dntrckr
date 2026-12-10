@@ -87,7 +87,7 @@ No live production D1 test, Discord OAuth test, or browser visual test was perfo
 
 ## Follow-up UI and diagnostics refinements (still r02)
 
-The package also includes a clearer historical outlier status, a wider compact member Tracker report with lazy task-detail rendering, and a top-bar Online Roster toggle whose minimize control fully hides the panel. These are frontend-only changes. Do not run a D1 migration or change existing bindings/secrets.
+The package also includes a clearer historical outlier status, a wider compact member Tracker report with lazy task-detail rendering, and the restored left-rail Online Roster button; its panel-header close control now fully hides the panel instead of leaving a collapsed strip. These are frontend-only changes. Do not run a D1 migration or change existing bindings/secrets.
 
 
 ### Member profile D1 read hotfix
