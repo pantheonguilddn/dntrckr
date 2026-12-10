@@ -17,9 +17,8 @@ export async function onRequestGet(context) {
     const denied = await denyNonAdminRevisionJournalAccess(context, requestedId);
     if (denied) return denied;
   }
-  // Revision metadata is identical for every authenticated guild member. A short
-  // per-edge cache collapses simultaneous polling bursts without caching the full
-  // Tracker record or any user-specific response. Middleware still authenticates
+  // Revision metadata is identical for every authenticated guild member. A short shared per-edge cache collapses staggered member-tab status polls
+  // without caching the full Tracker record or any user-specific response. Middleware still authenticates
   // every caller before this function runs.
   const edgeCache = globalThis.caches?.default;
   const cacheKey = new Request(`${new URL(request.url).origin}/__pantheon-cache/tracker-status/${encodeURIComponent(targetId)}`);
@@ -55,7 +54,7 @@ export async function onRequestGet(context) {
   if (edgeCache) {
     try {
       const cachePayload = { ...payload, metadata:{ ...payload.metadata, serverTime:0 } };
-      const cacheResponse = new Response(JSON.stringify(cachePayload), { headers:{ 'Content-Type':'application/json; charset=utf-8', 'Cache-Control':'public, s-maxage=10' } });
+      const cacheResponse = new Response(JSON.stringify(cachePayload), { headers:{ 'Content-Type':'application/json; charset=utf-8', 'Cache-Control':'public, s-maxage=30' } });
       const write = edgeCache.put(cacheKey, cacheResponse);
       if (typeof context.waitUntil === 'function') context.waitUntil(write); else await write;
     } catch (_) { /* Caching is an optimization only; the fresh response is still valid. */ }

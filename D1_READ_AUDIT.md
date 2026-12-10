@@ -44,7 +44,7 @@ The r02 `pantheon-intelligence.js` helper contains only pure calculations over a
 
 The Overview passes it the current in-memory `cloudData` cell states, existing `weeklyArchive` snapshots, configured task values, and timestamps already stored on those cells. The helper does not request `/api/cloud`, `/api/community/profile`, `/api/presence`, or any new endpoint. It does not write to D1 or modify Tracker state.
 
-The weighted and exposure-aware analysis, normalized momentum calculation, and five-minute Overview refresh add browser CPU work only. The refresh does not request data; it recalculates against the current in-memory Tracker snapshot and preserves the carousel state. At this stage, the profile API still contained a separate member-activity scan; a follow-up regression review found and removed it, as documented below. All other Cloudflare Function files, `schema.sql`, and `_headers` remain unchanged from the preceding package source. The existing release auto-refresh block is retained; the HTML marker and manifest values identify r02.
+The weighted and exposure-aware analysis, normalized momentum calculation, and five-minute Overview refresh add browser CPU work only. The refresh does not request data; it recalculates against the current in-memory Tracker snapshot and preserves the carousel state. In the initial r02 Activity Insights cut, the profile API still contained a separate member-activity scan; a follow-up regression review found and removed it, as documented below. Later r02 read-amplification repairs also changed the presence lifecycle, shared-directory cache, and status cache. The existing release auto-refresh block is retained; the HTML marker and manifest values identify r02.
 
 This is a source-level/read-path verification, not a measurement of live production Rows Read. Existing r01 polling and cache workload remains subject to the live account's number of tabs and request distribution.
 
@@ -61,3 +61,48 @@ The r02 hotfix removes that query from the profile GET path. Current activity an
 A new `member-profile-read-budget.test.mjs` exercises cold and warm GET requests: a cold profile fetch performs one profile-row D1 read after the shared directory is in edge cache; a warm fetch performs none. It also asserts there is no `character_task_cells` query in the profile endpoint and that local activity calculation is used. The new test covers the precise route omitted by the original read-budget suite.
 
 This is a source-level improvement, not a live D1 Insights measurement. Cloudflare D1 → Insights → Top Queries by Rows Read is still required to confirm whether this query was the sole production hotspot or whether a separate existing poll/hydration query also contributes.
+
+
+## r02 Online Roster read-amplification finding and repair — 2026-12-11
+
+### Root cause found in the shipped r02 client
+
+The r02 profile GET fix was real but did not address the largest remaining source-level multiplier. `startOnlinePresence()` was called for every authenticated page session. It forced `#online-presence-pane` visible, immediately called `refreshOnlinePresence(false, true)`, and installed a five-minute interval that called the same whole-guild list request. Closing the panel changed only its visual state; it did not clear that interval. In addition, `refreshPresenceAfterResume()` always fetched the full list after focus/visibility resume, even if the panel was closed.
+
+Each `/api/presence` GET calls `listAuthorizedUsers()`. That query reads up to 100 enabled `allowed_users` and joins the corresponding `user_presence` row for each member. Every signed-in browser tab requested that same guild-wide list every five minutes, even when the panel was closed. This created avoidable whole-guild request fan-out: list-request volume scaled with active tabs × guild size, rather than only with people actively viewing the roster.
+
+Important correction to the initial estimate: 100 tabs polling every five minutes means up to 28,800 HTTP list requests and about 2.88M member-row slots in returned payloads per day. **Those are not 28,800 D1 executions or 2.88M billed D1 row reads.** The shipped r02 presence endpoint already stored the response in `caches.default` for 60 seconds per Cloudflare data centre, so many HTTP requests were cache hits. Actual D1 list-query executions depend on request timing, cache-colo distribution, and cache availability. The earlier returned-row estimate must not be used as a production Rows Read estimate and does not prove that Presence alone caused the 13.66M figure.
+
+The panel polling was still needless when closed and is now disabled unless explicitly opened. The previous profile GET scan was also removed. The remaining exact source of 13.66M has not been proven without the account's D1 Top Queries by Rows Read data.
+
+### Current r02 repair
+
+1. `startOnlinePresence()` no longer opens the panel, performs a guild-list GET, or starts list polling at sign-in.
+2. The existing five-minute heartbeat remains. It writes only the signed-in member's own presence row, guarded by the 270-second cache lease and SQL upsert condition.
+3. The left-rail Online Roster button now owns the list lifecycle. Opening the panel triggers an immediate list fetch and starts the five-minute interval. Closing it clears the interval.
+4. Focus/visibility resume continues the current-member heartbeat but fetches the guild list only when the panel is open and the local freshness guard permits it.
+5. `/api/presence` guild-list response cache is extended from 60 to 300 seconds. `/api/presence` now has the same five-minute freshness window as its list poll.
+6. `/api/cloud/b/pantheon-main/status` cache is extended from 10 to 30 seconds. The shared Tracker status poll runs every 120 seconds while Tracker is visible; the longer short cache coalesces staggered tabs without adding more than 30 seconds of metadata staleness. This status endpoint reads only the main-record timestamp and compact storage metadata, not the whole Tracker record.
+7. The compact community-directory cache is extended from 30 to 300 seconds, reducing repeated `data_records` main-row reads during Presence/Profile/Forum/Message directory use. As before, these caches are local to the Cloudflare data centre; changes to roster details may take up to five minutes to appear per edge.
+
+The panel remains available from the left rail, and its header × still closes the whole panel. Presence heartbeats are independent from the visual roster, so a closed panel does not stop the signed-in member's online heartbeat.
+
+### Regression coverage
+
+- `read-amplification-containment.test.mjs` asserts that sign-in does not start guild-list polling, the full roster is fetched only when the panel opens, polling runs only while the panel is visible, and focus/resume skips full-list fetches when closed.
+- `presence-write-budget.test.mjs` asserts the five-minute response cache and zero D1 calls on a warm roster cache hit.
+- `community-directory-cache.test.mjs` asserts the five-minute minimal directory cache and excludes private Tracker cells and ledger data.
+- The complete suite currently passes: 18 top-level tests across 14 test files.
+
+### Remaining limits
+
+This repair substantially reduces source-level fan-out but does not establish the actual historic reason for every production read. It cannot reverse the 13.66M reads already counted. If the deployed Top Queries view still shows high reads after this fix has been live for a representative interval, inspect the actual leading SQL query before changing additional polling or sync paths. No schema change or D1 data reset is part of this repair.
+
+
+## D1 usage interpretation and remaining attribution
+
+Cloudflare's `rowsRead` metric counts rows read/scanned by SQL statements, not HTTP requests and not merely the number of rows returned to the browser. The historical 28,800 presence GET/day example is therefore a request-volume illustration only. The original 60-second `caches.default` entry could satisfy many of those GETs without D1 access. The latest r02 package disables guild-list polling while the roster is closed, extends the presence response cache to five minutes, and extends the shared Tracker status response cache from 10 to 30 seconds. These are safe source-level reductions, not proof of the complete production cause.
+
+The main recurring candidate beyond Presence is the shared Tracker revision-status request: it runs every 120 seconds in visible Tracker tabs. Its SQL reads are small indexed lookups, but the earlier 10-second cache could miss for staggered tabs. The 30-second cache now coalesces more of those requests. Full `hydrateCharacterProgress()` queries scan current `character_task_cells` and recent timing/activity rows only when a full snapshot is fetched (startup without a trusted cursor, or a real full-record change/fallback); this must not become a recurring polling path. The `/api/cloud/.../changes` endpoint is incremental and only runs when the status revision reports newer character data.
+
+No source inspection can identify which statement produced the actual 13.66M production total. The decisive evidence is D1 Insights → Top Queries by Rows Read for the same usage window, including each statement's executions and rows read. Until that evidence is available, do not attribute the full overrun to Presence or declare the read budget solved.

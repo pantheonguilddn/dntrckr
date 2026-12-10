@@ -17,21 +17,27 @@ const communitySource = readFileSync(resolve(root, 'functions/_utils/community.j
 
 assert.match(index, /lastRemoteRefreshAttemptAt < 60000/, 'manual focus/navigation refreshes are throttled to one per 60 seconds');
 assert.match(index, /isTrackerPageCurrentlyVisible\(\)\?120000:300000/, 'shared revision polling is 120 seconds in Tracker and 300 seconds elsewhere');
-assert.match(index, /onlinePresenceListTimer = setInterval\(\(\) => refreshOnlinePresence\(false\), 300000\)/, 'presence directory polling is reduced to five minutes');
+assert.match(index, /function setOnlinePresencePanelOpen\(isOpen\)/, 'roster refresh lifecycle is tied to explicit panel visibility');
+assert.match(index, /if \(!isOpen\) return;[\s\S]*?refreshOnlinePresence\(false, true\)/, 'opening the roster performs the first list refresh');
+assert.match(index, /if \(pane && !pane\.hidden && document\.visibilityState === 'visible'\) refreshOnlinePresence\(false\)/, 'periodic roster refreshes only run while the panel is open');
+const presenceStart = index.match(/function startOnlinePresence\(\) \{([\s\S]*?)\n        \}/)?.[1] || '';
+assert.doesNotMatch(presenceStart, /refreshOnlinePresence\(false|onlinePresenceListTimer\s*=\s*setInterval/, 'sign-in does not load or poll the full roster when the panel is closed');
+assert.match(index, /if \(!pane \|\| pane\.hidden\) return Promise\.resolve\(false\)/, 'focus/visibility resume does not fetch a closed roster');
+assert.match(index, /window\.setOnlinePresencePanelOpen\?\.\(isOpen\)/, 'left-rail open/close action controls list polling');
 assert.match(index, /lastPresenceFetchAt < 240000/, 'focus bursts cannot force repeated member-list scans');
 assert.match(index, /localResetLastAttemptAt[\s\S]*?sinceAttempt < 30000/, 'reset retries are bounded to a minimum 30-second interval');
 assert.match(index, /const delay = Math\.max\(30000,[\s\S]*?300000\)/, 'reset failures use a bounded exponential backoff');
 assert.match(index, /localResetReconciledBoundary >= dueBoundary/, 'already-reconciled resets return without another full-record read');
 assert.match(index, /if \(resetChanged\)[\s\S]*?fetchRemoteRecord/, 'full Tracker confirmation is reserved for an actual reset/archive change');
-assert.match(statusSource, /Cache-Control':'public, s-maxage=10'/, 'the identical revision snapshot is briefly cached at each edge');
-assert.match(presenceSource, /Cache-Control':'public, s-maxage=60'/, 'the shared authenticated member directory is edge-cached for 60 seconds');
+assert.match(statusSource, /Cache-Control':'public, s-maxage=30'/, 'staggered shared revision polls are coalesced for 30 seconds');
+assert.match(presenceSource, /Cache-Control':'public, s-maxage=300'/, 'the shared authenticated member directory is edge-cached for five minutes');
 assert.match(statusSource, /requestedId === 'pantheon-main' \? 'pantheon-main'/, 'canonical Tracker status polls skip an unnecessary alias lookup');
 assert.match(changesSource, /tracker-changes\/\$\{MAIN_ID\}\/\$\{sinceRevision\}/, 'identical incremental deltas share a short edge cache');
 assert.match(changesSource, /s-maxage=15/, 'incremental delta cache is deliberately short');
 assert.match(authSource, /__pantheon-cache\/session\/\$\{tokenHash\}/, 'session lookups use token-hash keyed edge caching');
 assert.match(authSource, /s-maxage=15/, 'session revocation changes propagate within 15 seconds');
 assert.match(communitySource, /community-directory-v1/, 'Forum, Messages, Presence and Profiles share a common directory cache');
-assert.match(communitySource, /s-maxage=30/, 'directory projection is cached for only 30 seconds');
+assert.match(communitySource, /s-maxage=300/, 'directory projection is cached for five minutes to reduce repeated main-record reads');
 assert.doesNotMatch(communitySource, /cells:|scholarship:/, 'shared directory cache does not include private cells or ledger data');
 assert.match(index, /onlinePresenceTimer = setInterval\(\(\) => refreshOnlinePresence\(true\), 300000\)/, 'presence heartbeat is reduced to five minutes');
 assert.match(index, /lastPresenceHeartbeatAt < 240000/, 'focus and duplicate tabs are coalesced locally for four minutes');
@@ -56,6 +62,32 @@ try {
   assert.equal(statusResponse.headers.get('X-Pantheon-D1-Cache'), 'HIT');
   const statusPayload = await statusResponse.json();
   assert.ok(statusPayload.metadata.serverTime > 0, 'cached revision results still receive a fresh server clock timestamp');
+
+  const writtenCacheResponses = [];
+  globalThis.caches = { default: {
+    match: async () => null,
+    put: async (_key, response) => { writtenCacheResponses.push(response.clone()); }
+  } };
+  const statusMissResponse = await getStatus({
+    params:{ id:'pantheon-main' },
+    request:new Request('https://dntrckr.pages.dev/api/cloud/b/pantheon-main/status'),
+    waitUntil: promise => promise,
+    data:{ session:{ discordId:'member-1' } },
+    env:{ PANTHEON_DB:{ prepare(sql){
+      const query = String(sql);
+      const statement = { bind(){ return statement; }, first: async () => {
+        if (query.includes('SELECT updated_at FROM data_records')) return { updated_at:1234 };
+        if (query.includes('SELECT tracking_started_at FROM character_activity_meta')) return { tracking_started_at:1000 };
+        if (query.includes('SELECT migration_complete')) return { migration_complete:1, migration_in_progress:0, migration_lock_until:0, updated_at:1200, revision:4 };
+        throw new Error(`Unexpected status query: ${query}`);
+      } };
+      return statement;
+    } } }
+  });
+  assert.equal(statusMissResponse.status, 200);
+  assert.equal(statusMissResponse.headers.get('X-Pantheon-D1-Cache'), 'MISS');
+  assert.ok(writtenCacheResponses.some(response => response.headers.get('Cache-Control') === 'public, s-maxage=30'),
+    'a cold status read writes the shared 30-second edge cache');
 
   let presenceDbCalls = 0;
   globalThis.caches = { default: { match: async () => new Response(JSON.stringify({ users:[{ id:'member-1', label:'Member One' }] })) } };

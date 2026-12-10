@@ -41,7 +41,7 @@ export async function loadCommunityDirectory(env) {
   if (edgeCache) {
     try {
       await edgeCache.put(COMMUNITY_DIRECTORY_CACHE_KEY, new Response(JSON.stringify(payload), {
-        headers:{ 'Content-Type':'application/json; charset=utf-8', 'Cache-Control':'public, s-maxage=30' }
+        headers:{ 'Content-Type':'application/json; charset=utf-8', 'Cache-Control':'public, s-maxage=300' }
       }));
     } catch (_) { /* Directory remains correct if this data-centre cache is unavailable. */ }
   }

@@ -19,7 +19,7 @@ assert.doesNotMatch(presenceSource, /SELECT s\.avatar FROM sessions/,
 assert.match(presenceSource, /presence-heartbeat\/\$\{await sha256/,
   'same-colo duplicate tabs share a short heartbeat lease');
 assert.match(presenceSource, /s-maxage=270/);
-assert.match(presenceSource, /s-maxage=60/);
+assert.match(presenceSource, /s-maxage=300/);
 assert.match(presenceSource, /__pantheon-cache\/presence-v1/);
 assert.doesNotMatch(presenceSource, /CREATE INDEX|ALTER TABLE|DROP INDEX/,
   'presence request handlers do not run schema DDL or rebuild indexes');
@@ -134,6 +134,8 @@ try {
   });
   assert.equal(miss.status, 200);
   assert.equal(miss.headers.get('X-Pantheon-D1-Cache'), 'MISS');
+  assert.equal(cacheStore.get(presenceCacheKey).headers.get('Cache-Control'), 'public, s-maxage=300',
+    'a guild-wide roster result is shared at the edge for five minutes to collapse member fan-out');
   assert.equal(listCalls.length, 2, 'cache miss uses one indexed member-list query and one canonical directory-row query');
   assert.doesNotMatch(listCalls[0].sql, /FROM sessions/i, 'no session rows are scanned for member avatars');
   assert.ok(cacheStore.has(presenceCacheKey), 'result is cached for subsequent members in the same colo');

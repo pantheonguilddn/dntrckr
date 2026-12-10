@@ -66,7 +66,7 @@ export async function onRequestGet(context) {
     const payload = { users: await listAuthorizedUsers(env) };
     if (edgeCache) {
       try {
-        const cacheResponse = new Response(JSON.stringify(payload), { headers:{ 'Content-Type':'application/json; charset=utf-8', 'Cache-Control':'public, s-maxage=60' } });
+        const cacheResponse = new Response(JSON.stringify(payload), { headers:{ 'Content-Type':'application/json; charset=utf-8', 'Cache-Control':'public, s-maxage=300' } });
         const write = edgeCache.put(cacheKey, cacheResponse);
         if (typeof context.waitUntil === 'function') context.waitUntil(write); else await write;
       } catch (_) { /* The live D1 result is still returned if caching fails. */ }

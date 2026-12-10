@@ -33,7 +33,7 @@ try {
   assert.equal(second.members[0].name, 'Member One');
   assert.equal(d1Reads, 1, 'subsequent endpoint in the same edge uses cached directory without a D1 read');
   const cached = [...store.values()][0];
-  assert.equal(cached.headers.get('Cache-Control'), 'public, s-maxage=30');
+  assert.equal(cached.headers.get('Cache-Control'), 'public, s-maxage=300');
 } finally {
   if (oldCaches === undefined) delete globalThis.caches;
   else globalThis.caches = oldCaches;

@@ -9592,24 +9592,38 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
             }
         }
         function refreshPresenceAfterResume() {
-            // Heartbeat and roster refresh are independent; a slow heartbeat must never
-            // prevent the left member list from loading. Respect the list cache on focus:
-            // startOnlinePresence already refreshes on a five-minute cadence, and stale data
-            // after a long-hidden tab still passes the normal 30-second freshness check.
+            // Presence heartbeats keep this member's own online state fresh. The guild-wide
+            // roster is fetched only while its panel is open; a closed/hidden panel must not
+            // make every signed-in browser repeatedly scan the full allowed-user list.
             refreshOnlinePresence(true, false);
+            const pane = document.getElementById('online-presence-pane');
+            if (!pane || pane.hidden) return Promise.resolve(false);
             return refreshOnlinePresence(false, false);
         }
+        function setOnlinePresencePanelOpen(isOpen) {
+            if (onlinePresenceListTimer) clearInterval(onlinePresenceListTimer);
+            onlinePresenceListTimer = null;
+            if (!isOpen) return;
+            // Fetch immediately when the user explicitly opens the roster. While open,
+            // refresh at the existing five-minute cadence; the edge cache below coalesces
+            // all members in the same colo onto one roster query per cache window.
+            refreshOnlinePresence(false, true);
+            onlinePresenceListTimer = setInterval(() => {
+                const pane = document.getElementById('online-presence-pane');
+                if (pane && !pane.hidden && document.visibilityState === 'visible') refreshOnlinePresence(false);
+            }, 300000);
+        }
+        window.setOnlinePresencePanelOpen = setOnlinePresencePanelOpen;
         function startOnlinePresence() {
-            const pane = document.getElementById('online-presence-pane');
-            if (pane) pane.hidden = false;
+            // Do not force the roster open or load it on sign-in. The left-rail control
+            // owns panel visibility and starts list refreshes only when the user opens it.
             initializeGuildSocialUi();
             document.body.classList.add('pantheon-discord-sidebar');
             if (onlinePresenceTimer) clearInterval(onlinePresenceTimer);
             if (onlinePresenceListTimer) clearInterval(onlinePresenceListTimer);
-            refreshOnlinePresence(false, true);
+            onlinePresenceListTimer = null;
             refreshOnlinePresence(true, true);
             onlinePresenceTimer = setInterval(() => refreshOnlinePresence(true), 300000);
-            onlinePresenceListTimer = setInterval(() => refreshOnlinePresence(false), 300000);
             // Guild Forum is deliberately loaded on demand. No idle message polling or private-DM history scans.
             document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') refreshPresenceAfterResume(); });
             window.addEventListener('focus', () => refreshPresenceAfterResume());
@@ -16162,6 +16176,7 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
    pane.classList.toggle('pantheon-r24-presence-open',isOpen);
    presenceButton.setAttribute('aria-expanded',String(isOpen));
    presenceButton.classList.toggle('is-active',isOpen);
+   window.setOnlinePresencePanelOpen?.(isOpen);
  }
  presenceButton.setAttribute('aria-controls','online-presence-pane');
  presenceButton.addEventListener('click',()=>setPresenceOpen(pane.hidden));
