@@ -1,4 +1,4 @@
-# D1 read-path audit — 1.7.0-r01
+# D1 read-path audit — Pantheon Tools v1.7.0-r02
 
 ## Evidence-based finding from the r58 source
 
@@ -107,34 +107,41 @@ The main recurring candidate beyond Presence is the shared Tracker revision-stat
 
 The user subsequently supplied the leading D1 Insights query, confirming the completion-timing hydration scan as a major contributor. The supplied row is documented below; the remaining rows in the Top Queries table are still needed to determine whether other statements also account for a material share of the total.
 
-## r02 completion-timing hydration hotspot — production query evidence supplied 2026-12-11
+## r02 full character-progress hydration hotspot — top-three production queries supplied 2026-12-11
 
-The user supplied the highest D1 Insights query for the current spike. Its shape matched the exact SQL in `hydrateCharacterProgress()` in `functions/_utils/character-storage.js`:
+The user supplied the top three D1 Insights queries after the earlier timing-only repair. All three SQL shapes map directly to the same `hydrateCharacterProgress()` function in `functions/_utils/character-storage.js`, which is invoked by the full `/api/cloud/b/pantheon-main/latest` route and the canonical full-record GET route.
 
-```sql
-SELECT o.character_name, t.week_key, t.task_key, t.task_name, t.state, t.at,
-       t.owner_key, d.task_name AS definition_name
-FROM character_completion_timing t
-JOIN character_owners o ON o.character_key = t.character_key
-LEFT JOIN tracker_task_definitions d ON d.task_key = t.task_key
-WHERE t.at >= ? AND t.at >= ?
-ORDER BY t.week_key, o.character_name
-```
+| Table scanned by hydration | Share shown | Executions shown | Rows read shown | Approx. rows per execution |
+|---|---:|---:|---:|---:|
+| `character_completion_timing` | 48.28% | 1,284 | 14.37M | 11,192 |
+| `character_task_cells` | 25.52% | 1,204 | 6.68M | 5,548 |
+| `character_activity_events` | 9.51% | 795 | 2.01M | 2,528 |
 
-The user-reported query metrics were 13.14M Rows Read across 1,174 executions (48.37% in the displayed query report). That is approximately 11,192 rows read per execution. The matching function is invoked by both the canonical full-snapshot `/api/cloud/b/pantheon-main/latest` route and the canonical full-record GET route. Consequently, every full snapshot reread the same guild-wide last-42-day completion-timing slice. This is the directly evidenced read amplifier; the earlier Online Roster explanation was not the explanation for this top query.
+The three reported percentages total 83.31%. The query counts differ because the event hydration is optional and the earlier timing-only cache had already changed one of the three read paths. The figures are per-query Insights estimates; they must not be blindly added to the separate 17.59M aggregate unless the two views use the same UTC query window. Cloudflare documents Top Queries values as estimates from sampled per-statement data, which can differ from database aggregate metrics.
 
-### Repair included in the same r02 label
+### What the SQL reveals
 
-- Consolidated the two identical lower-bound checks into one `t.at >= MAX(42-day cutoff, analytics-history-cleared timestamp)` condition.
-- Removed the SQL `ORDER BY`; the result is immediately folded into a keyed JavaScript object, so ordering is unnecessary.
-- Added a shared five-minute Cloudflare Cache API entry for the guild-wide timing slice, keyed by migration generation and analytics-clear timestamp.
-- Added an in-isolate in-flight promise so concurrent cache misses do not independently execute the same timing query.
-- The cache payload retains the character-storage revision captured when the timing rows were loaded. When a full snapshot reuses older cached timing rows, it returns that older revision cursor. The existing incremental `/changes` path therefore replays cell/timing/activity changes committed since the cached snapshot. This is deliberate and avoids silently treating stale timing data as current.
-- Full-snapshot responses expose `X-Pantheon-Timing-Snapshot-Cache: HIT|MISS` for post-deployment verification.
-- No D1 schema, index, stored data, account binding, authentication, or migration changes are required.
+1. The timing query reads the guild-wide 42-day `character_completion_timing` window. The query supplied from the earlier code contained two lower-bound predicates (`t.at >= ? AND t.at >= ?`) instead of one consolidated effective cutoff.
+2. The cells query scans the entire `character_task_cells` table with no `WHERE` clause, joins the owner/task labels, and sorts the results. This is expected for a complete guild snapshot, but it should not be repeated for every full-snapshot request.
+3. The activity query reads the guild-wide 42-day `character_activity_events` window, with a 6,000-row cap. Its duplicated lower-bound predicates can be consolidated into a single effective cutoff.
 
-`completion-timing-hydration-cache.test.mjs` verifies that a cold hydration performs the timing query once, a warm hydration performs no second timing query, the cached cursor remains older when the storage revision advances, and the query no longer has the duplicated lower bound or unnecessary sort.
+All three were being invoked during full snapshot hydration. The previous r02 hotfix cached only completion timing. It did not cache the full task-cell scan or activity-event scan, so it was an incomplete fix for the evidence now provided. This is a much closer explanation for the production read spike than the Online Roster polling hypothesis; the latter was a separate avoidable HTTP-request multiplier, not the source identified by these three SQL statements.
 
-### Expected impact and remaining verification
+### Repair now included in the same r02 label
 
-The user's reported query averaged about 11.2k rows read per execution. Within one Cloudflare data centre, repeated full snapshots during the five-minute cache lifetime should reuse one timing slice rather than each triggering that same scan. Cache entries are data-centre-local, and each deployment has its own Worker-version cache namespace; the actual post-deploy hit rate must be verified from the `X-Pantheon-Timing-Snapshot-Cache` header and D1 Insights. The cache cannot reverse any rows already read, and this fix does not assert that no other high-read query exists. After deployment, recheck Top Queries by Rows Read over a comparable time window; any newly exposed second-place query should be investigated next.
+- The three shared guild-wide datasets (`cells`, `timing`, and `activityRows`) are cached together as one progress snapshot for five minutes at each Cloudflare data centre.
+- The shared cache is keyed by migration generation, analytics-history clear timestamp, the latest full-invalidation revision, and activity-tracking start marker. That forces a new full snapshot when the owner/task structure changes, history is cleared, migration is replaced, or activity tracking is initialized.
+- The cache payload retains the exact storage revision at which the snapshot was captured. A cache hit returns that older revision as the snapshot cursor. The existing `/changes` route then replays cell, timing, and activity updates newer than that cursor. Normal checkbox edits therefore do not invalidate the cache on every save.
+- The `tracker_storage_changes` full-invalidation marker is now included in `getCharacterStorageState()`. The whole-record main Tracker write route and admin character-registration route now bump that marker when they rebuild the owner/task index. This prevents a cached snapshot from retaining stale character-owner or task-definition labels after those structural changes.
+- The timing and activity SQL use one consolidated lower bound (`MAX(42-day cutoff, analytics-history-cleared timestamp)`). Existing row ordering is preserved to avoid changing object insertion order or downstream presentation behavior.
+- Full-snapshot responses expose `X-Pantheon-Progress-Snapshot-Cache`, `X-Pantheon-Cells-Snapshot-Cache`, `X-Pantheon-Timing-Snapshot-Cache`, and `X-Pantheon-Activity-Snapshot-Cache`. Each reports `MISS`, `HIT`, `COALESCED`, or `SKIP` so the complete bundle can be verified in Network tools.
+- An in-isolate in-flight map collapses concurrent requests for the same cache key inside one Worker isolate. Cloudflare Cache API entries remain data-centre-local; separate data centres and independent isolates may still have cold misses.
+- No D1 schema, data, index, stored record, session, binding, secret, or browser-local cursor is reset or migrated.
+
+`character-progress-hydration-cache.test.mjs` verifies that a cold full hydration reads all three heavy datasets once, a warm full hydration reads none of them again, the cached revision is returned for incremental catch-up, a full-invalidation revision forces a new snapshot, and history-clear state changes the cache key. It also exercises the `/latest` response cache headers and asserts that owner/task-index-changing routes bump the full-invalidation marker.
+
+### Deployment validation
+
+After deploying the complete r02 ZIP, open Developer Tools → Network and inspect `/api/cloud/b/pantheon-main/latest`. At a cold edge the four progress cache headers should say `MISS`; repeated full snapshots at that edge during the five-minute TTL should say `HIT`. `COALESCED` means another request in the same Worker isolate already initiated the cold snapshot read. The Cache API is local to each Cloudflare data centre, and a new deployment starts with cold cache entries, so a small number of misses is expected.
+
+Then compare D1 → Insights → Top Queries by Rows Read over a new, clearly selected UTC interval. The expected change is a substantial fall in repeated executions/rows read for all three hydration queries, not zero reads: the first request at each cold edge still has to build the shared snapshot. This source-level repair directly targets the three statements supplied by the user; production improvement must be confirmed from the next D1 Insights window. No previous Rows Read usage can be reversed.

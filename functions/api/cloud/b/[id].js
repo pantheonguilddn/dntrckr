@@ -2,7 +2,7 @@ import { getRecord, jsonResponse, resolveRecordId, storeRecord } from '../../../
 import { decodePantheonCompactRecord, encodePantheonCompactRecord } from '../../../_utils/compact.js';
 import { registrationWriteViolation, repairBootstrapAdminOwnerLinks, resolveDiscordOwnerMember } from '../../../_utils/registration-guard.js';
 import { denyNonAdminRevisionJournalAccess } from '../../../_utils/admin-tool-access.js';
-import { getCharacterStorageState, isCharacterStorageMigrationBusy, syncCharacterIndexes, syncCharacterStorageSettings } from '../../../_utils/character-storage.js';
+import { bumpCharacterStorageRevision, getCharacterStorageState, isCharacterStorageMigrationBusy, syncCharacterIndexes, syncCharacterStorageSettings } from '../../../_utils/character-storage.js';
 
 const MAIN_ID = 'pantheon-main';
 const LEDGER_OWNER_NAMES = new Set(['bio', 'cheean', 'cho']);
@@ -384,13 +384,18 @@ export async function onRequestGet(context) {
     const responseRecord = resolvedId === MAIN_ID
       ? (hasLedgerAccess(session, decoded) ? encodePantheonCompactRecord(decoded) : redactLedgerRecord(decoded))
       : packed;
-    const timingSnapshotCache = resolvedId === MAIN_ID
-      ? (decoded?.__pantheonTimingHydrationCacheHit === true ? 'HIT' : 'MISS')
+    const progressSnapshotCache = resolvedId === MAIN_ID
+      ? String(decoded?.__pantheonProgressHydrationCacheStatus || 'MISS')
       : 'SKIP';
     return jsonResponse(
       { metadata: { id: requestedId, name: row.name, private: true, updatedAt: row.updated_at }, record: responseRecord },
       200,
-      { 'X-Pantheon-Timing-Snapshot-Cache':timingSnapshotCache }
+      {
+        'X-Pantheon-Progress-Snapshot-Cache':progressSnapshotCache,
+        'X-Pantheon-Cells-Snapshot-Cache':progressSnapshotCache,
+        'X-Pantheon-Timing-Snapshot-Cache':progressSnapshotCache,
+        'X-Pantheon-Activity-Snapshot-Cache':progressSnapshotCache
+      }
     );
   } catch (_) { return jsonResponse({ message: 'Stored record is corrupt.' }, 500); }
 }
@@ -649,8 +654,12 @@ export async function onRequestPut(context) {
           || JSON.stringify(previousDecoded?.settings?.rosters || []) !== JSON.stringify(savedDecoded?.settings?.rosters || [])
           || JSON.stringify(previousDecoded?.settings?.categories || []) !== JSON.stringify(savedDecoded?.settings?.categories || []);
         if (ownerIndexChanged) {
-          try { await syncCharacterIndexes(env, savedDecoded, savedAt); }
-          catch (error) { return jsonResponse({ code:'OWNER_INDEX_REFRESH_FAILED', retryable:true, message:`Tracker settings were saved, but the player ownership index needs a retry: ${String(error?.message || error).slice(0,180)}` }, 503); }
+          try {
+            await syncCharacterIndexes(env, savedDecoded, savedAt);
+            await bumpCharacterStorageRevision(env, savedAt);
+          } catch (error) {
+            return jsonResponse({ code:'OWNER_INDEX_REFRESH_FAILED', retryable:true, message:`Tracker settings were saved, but the player ownership index needs a retry: ${String(error?.message || error).slice(0,180)}` }, 503);
+          }
         }
         try { await syncCharacterStorageSettings(env, savedDecoded, savedAt); } catch (_) {}
         // Character cells and completion timing live in their own tables. Do not

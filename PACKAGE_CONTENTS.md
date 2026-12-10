@@ -2,12 +2,12 @@
 
 - `index.html`, `admin.html`, images, `_headers`, `version.json`: Cloudflare Pages application and assets.
 - `pantheon-intelligence.js`: static browser-side task-weighted Activity Insights helper. Momentum is normalized by actual observed hours; the helper makes no API or D1 requests.
-- `functions/`: Cloudflare Pages Functions, API routes, auth, owner-scoped character storage, forum GIF handling, messages, presence, and profile services. Read-path updates remove the duplicate per-profile character/task-cell activity scan, eliminate a repeated allowlist check already provided by middleware, cache profile fields, extend the guild presence and compact directory cache windows, extend the shared Tracker status cache to coalesce staggered polling, and cache the full-snapshot completion-timing history for five minutes with a revision cursor that preserves incremental synchronization.
+- `functions/`: Cloudflare Pages Functions, API routes, auth, owner-scoped character storage, forum GIF handling, messages, presence, and profile services. Read-path updates remove the duplicate per-profile character/task-cell activity scan, eliminate a repeated allowlist check already provided by middleware, cache profile fields, extend the guild presence and compact directory cache windows, extend the shared Tracker status cache to coalesce staggered polling, and cache the full-snapshot `character_task_cells`, `character_completion_timing`, and `character_activity_events` hydration datasets together for five minutes with structural invalidation and a revision cursor that preserves incremental synchronization.
 - `schema.sql`: unchanged D1 schema; this release makes no schema changes.
 - `Pantheon_Tools_v1.7.0-r02_README.md`: release notes and validation summary.
 - `Pantheon_Tools_v1.7.0-r02_GITHUB_DEPLOYMENT.md`: GitHub deployment and post-deployment checklist.
-- `D1_READ_AUDIT.md`: r01/r02 read-path audit, Online Roster poll lifecycle changes, and the production-confirmed completion-timing hydration hotspot plus five-minute shared edge-cache repair.
-- `functions/_utils/tests/`: regression tests, including member Tracker preview, task gravity, exposure-aware outlier scoring, normalized live-week momentum, carousel refresh-state preservation, and profile/presence/status and completion-timing hydration D1 read-budget checks.
+- `D1_READ_AUDIT.md`: r01/r02 read-path audit, Online Roster poll lifecycle changes, and the production-confirmed top-three full-snapshot hydration hotspots and the combined five-minute shared edge-cache repair.
+- `functions/_utils/tests/`: regression tests, including member Tracker preview, task gravity, exposure-aware outlier scoring, normalized live-week momentum, carousel refresh-state preservation, and profile/presence/status and three-dataset character-progress hydration D1 read-budget checks.
 
 ## Member Tracker preview
 
