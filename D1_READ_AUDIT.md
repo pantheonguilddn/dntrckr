@@ -37,3 +37,16 @@ Cloudflare's Workers Cache API is local to the data centre handling the request;
 ## Production verification still required
 
 The local tests cannot see the production account's actual number of tabs, data-centre distribution, SQL query timings, or D1 Rows Read. After deployment, use D1 → Insights → Top Queries by Rows Read to confirm the real source. If the presence query is no longer dominant but total reads remain high, target the live top query rather than guessing.
+
+## r02 Activity Insights read-path audit
+
+The r02 `pantheon-intelligence.js` helper contains only pure calculations over arguments supplied by `index.html`. Static inspection and regression tests verify it does not call `fetch`, `XMLHttpRequest`, `WebSocket`, `indexedDB`, `caches.default`, `PANTHEON_DB`, or D1 `prepare()`.
+
+The Overview passes it the current in-memory `cloudData` cell states, existing `weeklyArchive` snapshots, configured task values, and timestamps already stored on those cells. The helper does not request `/api/cloud`, `/api/community/profile`, `/api/presence`, or any new endpoint. It does not write to D1 or modify Tracker state.
+
+The weighted and exposure-aware analysis, normalized momentum calculation, and five-minute Overview refresh add browser CPU work only. The refresh does not request data; it recalculates against the current in-memory Tracker snapshot and preserves the carousel state. The existing Cloudflare Function files, `schema.sql`, `_headers`, and server routes are unchanged from the preceding package source. The existing release auto-refresh block is retained; the HTML marker and manifest values are advanced together to r02.
+
+This is a source-level/read-path verification, not a measurement of live production Rows Read. Existing r01 polling and cache workload remains subject to the live account's number of tabs and request distribution.
+
+
+The momentum helper uses the actual observed hours in the prior and recent windows, scales both totals to a 24-hour pace, and withholds a comparison until both windows contain at least 24 observed hours and there are at least three timestamped current-week completions. This corrects the early-week hour-72 case where one window is only 24 hours and the other is 48 hours. The five-minute Overview refresh is visibility-gated and browser-local; it is skipped while the carousel is hovered or focused, and its current slide/pause state is restored when the insight content is refreshed.

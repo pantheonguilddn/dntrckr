@@ -3,7 +3,8 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Pantheon Tools v1.7.0-r01</title>
+    <script src="./pantheon-intelligence.js"></script>
+    <title>Pantheon Tools v1.7.0-r02</title>
     <style>
         body {
             font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
@@ -4032,6 +4033,76 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
     #overview-event-notice .guild-event-announcement-message { font-size:.59rem !important; }
   }
 </style>
+
+<style id="pantheon-r02-member-tracker-preview">
+.guild-social-tracker-cta {
+  display:flex; align-items:center; justify-content:space-between; gap:12px;
+  margin-top:12px; padding:12px 14px; border:1px solid var(--pt-border);
+  border-radius:11px; background:var(--pt-surface-soft); min-width:0;
+}
+.guild-social-tracker-cta > div { display:grid; gap:3px; min-width:0; }
+.guild-social-tracker-cta strong { color:var(--pt-text); font-size:.72rem; }
+.guild-social-tracker-cta small { color:var(--pt-muted); font-size:.59rem; line-height:1.4; }
+.guild-social-tracker-cta button { flex:0 0 auto; white-space:nowrap; }
+.pt-member-tracker-preview { display:grid; gap:12px; min-width:0; width:100%; }
+.pt-preview-toolbar { display:flex; align-items:flex-start; justify-content:space-between; gap:12px; min-width:0; }
+.pt-preview-toolbar-copy { display:grid; gap:4px; min-width:0; }
+.pt-preview-kicker { margin:0; color:var(--pt-muted); font-size:.55rem; font-weight:850; letter-spacing:.09em; text-transform:uppercase; }
+.pt-preview-toolbar h4 { margin:0; color:var(--pt-text); font-size:1rem; line-height:1.25; overflow-wrap:anywhere; }
+.pt-preview-toolbar p:last-child { margin:0; color:var(--pt-muted); font-size:.6rem; line-height:1.4; }
+.pt-preview-toolbar button { flex:0 0 auto; }
+.pt-preview-readonly { display:inline-flex; align-items:center; gap:6px; width:max-content; max-width:100%; padding:5px 8px; border:1px solid var(--pt-border); border-radius:999px; color:var(--pt-muted); background:var(--pt-surface-soft); font-size:.56rem; font-weight:800; letter-spacing:.04em; }
+.pt-preview-stats { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:9px; min-width:0; }
+.pt-preview-stat { display:grid; gap:5px; min-width:0; padding:11px 12px; border:1px solid var(--pt-border); border-radius:10px; background:var(--pt-surface-soft); }
+.pt-preview-stat strong { color:var(--pt-text); font-size:1.15rem; line-height:1; font-weight:850; font-variant-numeric:tabular-nums; }
+.pt-preview-stat span { color:var(--pt-muted); font-size:.57rem; line-height:1.35; overflow-wrap:anywhere; }
+.pt-preview-meter { height:7px; overflow:hidden; border-radius:999px; border:1px solid var(--pt-border); background:var(--pt-surface); }
+.pt-preview-meter > span { display:block; height:100%; border-radius:inherit; background:var(--pt-accent); }
+.pt-preview-section { display:grid; gap:9px; min-width:0; padding:13px; border:1px solid var(--pt-border); border-radius:11px; background:var(--pt-surface); }
+.pt-preview-section-head { display:flex; align-items:baseline; justify-content:space-between; gap:10px; min-width:0; }
+.pt-preview-section-head h5 { margin:0; color:var(--pt-text); font-size:.72rem; }
+.pt-preview-section-head span { color:var(--pt-muted); font-size:.56rem; text-align:right; }
+.pt-preview-focus { display:grid; gap:5px; min-width:0; }
+.pt-preview-focus strong { color:var(--pt-text); font-size:.68rem; overflow-wrap:anywhere; }
+.pt-preview-focus span,.pt-preview-empty { color:var(--pt-muted); font-size:.59rem; line-height:1.45; }
+.pt-preview-archive-list { display:grid; gap:8px; }
+.pt-preview-archive-row { display:grid; grid-template-columns:64px minmax(0,1fr) 42px; align-items:center; gap:9px; min-width:0; }
+.pt-preview-archive-row > span:first-child { color:var(--pt-muted); font-size:.58rem; }
+.pt-preview-archive-row > strong { color:var(--pt-text); font-size:.61rem; text-align:right; font-variant-numeric:tabular-nums; }
+.pt-preview-archive-row .pt-preview-meter { height:6px; }
+.pt-preview-character-list { display:grid; gap:10px; min-width:0; }
+.pt-preview-character { display:grid; gap:9px; min-width:0; padding:11px; border:1px solid var(--pt-border); border-radius:10px; background:var(--pt-surface-soft); }
+.pt-preview-character-head { display:flex; align-items:flex-start; justify-content:space-between; gap:10px; min-width:0; }
+.pt-preview-character-name { display:grid; gap:3px; min-width:0; }
+.pt-preview-character-name strong { color:var(--pt-text); font-size:.7rem; overflow-wrap:anywhere; }
+.pt-preview-character-name small { color:var(--pt-muted); font-size:.55rem; }
+.pt-preview-character-rate { color:var(--pt-text); font-size:.8rem; font-weight:850; white-space:nowrap; font-variant-numeric:tabular-nums; }
+.pt-preview-character-categories { display:grid; gap:6px; min-width:0; }
+.pt-preview-category { min-width:0; border:1px solid var(--pt-border); border-radius:8px; background:var(--pt-surface); overflow:hidden; }
+.pt-preview-category > summary { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:8px 10px; color:var(--pt-text); cursor:pointer; list-style:none; font-size:.61rem; font-weight:750; }
+.pt-preview-category > summary::-webkit-details-marker { display:none; }
+.pt-preview-category > summary::after { content:'＋'; color:var(--pt-muted); font-size:.7rem; }
+.pt-preview-category[open] > summary::after { content:'−'; }
+.pt-preview-category > summary small { color:var(--pt-muted); font-size:.54rem; font-weight:600; }
+.pt-preview-task-list { display:grid; gap:0; padding:0 10px 6px; }
+.pt-preview-task-row { display:flex; align-items:center; justify-content:space-between; gap:12px; min-width:0; padding:6px 0; border-top:1px solid color-mix(in srgb,var(--pt-border) 62%,transparent); }
+.pt-preview-task-row > span:first-child { min-width:0; color:var(--pt-text); font-size:.58rem; line-height:1.35; overflow-wrap:anywhere; }
+.pt-preview-task-state { flex:0 0 auto; padding:3px 6px; border:1px solid var(--pt-border); border-radius:6px; color:var(--pt-muted); font-size:.52rem; font-weight:750; white-space:nowrap; }
+.pt-preview-task-state.is-done { color:var(--pt-good,var(--pt-text)); border-color:color-mix(in srgb,var(--pt-good,var(--pt-accent)) 45%,var(--pt-border)); }
+.pt-preview-task-state.is-marked { color:var(--pt-accent); }
+.pt-preview-task-state.is-na { opacity:.75; }
+.pt-preview-privacy { padding:9px 11px; border:1px dashed var(--pt-border); border-radius:9px; color:var(--pt-muted); font-size:.56rem; line-height:1.45; }
+@media(max-width:640px) {
+  .guild-social-tracker-cta { align-items:flex-start; flex-direction:column; }
+  .guild-social-tracker-cta button { width:100%; }
+  .pt-preview-toolbar { flex-direction:column; }
+  .pt-preview-toolbar button { width:100%; }
+  .pt-preview-stats { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .pt-preview-stat:last-child { grid-column:1 / -1; }
+  .pt-preview-archive-row { grid-template-columns:54px minmax(0,1fr) 38px; gap:7px; }
+}
+</style>
+
 </head>
 <body>
     <div id="pantheon-auth-gate" role="dialog" aria-modal="true" aria-labelledby="pantheon-auth-title">
@@ -9314,6 +9385,7 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
         let guildPresenceByDiscordId = new Map();
         let guildSocialActiveProfile = null;
         let guildSocialView = 'profile';
+        let guildTrackerPreviewMode = false;
 
         function renderOnlinePresence(users, status = '') {
             const list = document.getElementById('online-presence-list');
@@ -9438,6 +9510,7 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
         }
         function openGuildForum() {
             guildSocialActiveProfile = null;
+            guildTrackerPreviewMode = false;
             guildSocialView = 'forum';
             const profilePanel = document.getElementById('guild-social-profile-panel');
             const forumPanel = document.getElementById('guild-forum-panel');
@@ -9454,6 +9527,7 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
             const profile = guildPresenceByDiscordId.get(String(discordId || ''));
             if (!profile) return;
             guildSocialActiveProfile = profile;
+            guildTrackerPreviewMode = false;
             guildSocialView = 'profile';
             const profilePanel = document.getElementById('guild-social-profile-panel');
             if (profilePanel) profilePanel.hidden = false;
@@ -9521,6 +9595,7 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
                     </section>
                     <section class="guild-social-info-card guild-social-activity-card"><div class="guild-social-card-head"><h5>Weekly activity</h5><span>Current reset period</span></div>${activityHtml}<div class="guild-social-next-focus-wrap"><h6>Next focus</h6>${focusHtml}</div></section>
                 </div>
+                ${!own && profile?.memberId ? `<section class="guild-social-tracker-cta"><div><strong>Tracker progress</strong><small>View ${escapeHTML(profile?.pantheonName || profile?.label || 'this member')}’s registered characters and current task status.</small></div><button type="button" class="btn btn-secondary" onclick="openGuildTrackerPreview()">View Tracker</button></section>` : ''}
                 ${own ? '<p class="guild-social-profile-self-note">This is your Pantheon profile.</p>' : ''}`;
             if (own) {
                 const input = document.getElementById('guild-social-bio-input');
@@ -9536,6 +9611,159 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
                 });
             }
         }
+        function getGuildTrackerPreviewMember(profile = guildSocialActiveProfile) {
+            const memberId = String(profile?.memberId || '').trim();
+            if (!memberId) return null;
+            const matches = normalizeMemberDirectory(cloudData?.settings?.memberDirectory)
+                .filter(member => String(member?.id || '').trim() === memberId);
+            return matches.length === 1 ? matches[0] : null;
+        }
+        function getGuildTrackerPreviewState(charName, taskName) {
+            const state = getTrackerCellState(charName, taskName);
+            const normalized = ['done','marked','excluded','reset'].includes(state) ? state : 'open';
+            const labels = { done:'Complete', marked:'Marked', excluded:'N/A', reset:'Reset', open:'Open' };
+            return { state:normalized, label:labels[normalized] };
+        }
+        function getGuildTrackerPreviewWeeklyRate(charName, tasks) {
+            let completed = 0, eligible = 0;
+            (Array.isArray(tasks) ? tasks : []).forEach(task => {
+                const state = getCellState(charName, task);
+                if (state === 'excluded') return;
+                eligible++;
+                if (state === 'done') completed++;
+            });
+            return { completed, eligible, rate:eligible ? Math.round(completed / eligible * 100) : null };
+        }
+        function getGuildTrackerPreviewArchive(entries, characterNames) {
+            const bountyTasks = new Set((Array.isArray(cloudData?.settings?.categories) ? cloudData.settings.categories : [])
+                .filter(category => String(category?.name || '').toLocaleLowerCase().includes('bounty'))
+                .flatMap(category => Array.isArray(category?.tasks) ? category.tasks : [])
+                .map(task => String(task || '').trim().toLocaleLowerCase()));
+            return (Array.isArray(entries) ? entries : []).map(([weekKey, archive]) => {
+                const order = Array.isArray(archive?.taskOrder) && archive.taskOrder.length ? archive.taskOrder : weeklyTaskNames;
+                let done = 0, eligible = 0, hasEvidence = false;
+                (Array.isArray(characterNames) ? characterNames : []).forEach(charName => {
+                    const codes = String(archive?.states?.[charName] || '');
+                    if (!codes) return;
+                    hasEvidence = true;
+                    order.forEach((task, index) => {
+                        if (bountyTasks.has(String(task || '').trim().toLocaleLowerCase())) return;
+                        const code = codes[index] || '';
+                        if (code === 'd') { done++; eligible++; }
+                        else if (code === 'm') eligible++;
+                    });
+                });
+                if (!hasEvidence && archive?.rates && typeof archive.rates === 'object') {
+                    const rates = (Array.isArray(characterNames) ? characterNames : [])
+                        .map(name => archive.rates[name]).filter(value => value !== null && value !== undefined && Number.isFinite(Number(value)));
+                    if (rates.length) {
+                        const rate = Math.round(rates.reduce((sum,value) => sum + Number(value), 0) / rates.length);
+                        const weekDate = new Date(Number(weekKey));
+                        const label = Number.isFinite(weekDate.getTime()) ? new Intl.DateTimeFormat(undefined,{month:'short',day:'numeric'}).format(weekDate) : 'Saved week';
+                        return { weekKey, rate, label };
+                    }
+                }
+                if (!hasEvidence || !eligible) return null;
+                const weekDate = new Date(Number(weekKey));
+                const label = Number.isFinite(weekDate.getTime()) ? new Intl.DateTimeFormat(undefined,{month:'short',day:'numeric'}).format(weekDate) : 'Saved week';
+                return { weekKey, rate:Math.round(done / eligible * 100), label };
+            }).filter(Boolean);
+        }
+        function renderGuildTrackerPreview(profile = guildSocialActiveProfile) {
+            const host = document.getElementById('guild-social-profile-content');
+            if (!host || !profile) return;
+            guildTrackerPreviewMode = true;
+            guildSocialView = 'tracker-preview';
+            const member = getGuildTrackerPreviewMember(profile);
+            const title = document.getElementById('guild-social-title');
+            const subtitle = document.getElementById('guild-social-subtitle');
+            if (title) title.textContent = `${profile?.pantheonName || profile?.label || 'Member'} · Tracker`;
+            if (subtitle) { subtitle.textContent = 'A read-only view of registered character progress.'; subtitle.hidden = false; }
+            if (!member) {
+                host.innerHTML = `<div class=\"pt-member-tracker-preview\"><div class=\"pt-preview-toolbar\"><div class=\"pt-preview-toolbar-copy\"><p class=\"pt-preview-kicker\">READ-ONLY TRACKER PREVIEW</p><h4>Tracker progress unavailable</h4><p>This member’s Tracker registration could not be resolved uniquely in the current snapshot.</p></div><button type=\"button\" class=\"btn btn-secondary\" onclick=\"returnToGuildMemberProfile()\">Back to profile</button></div></div>`;
+                return;
+            }
+            const names = [...new Set(getMemberTrackedCharacterNames(member).map(value => String(value || '').trim()).filter(Boolean))];
+            const configuredCategories = Array.isArray(cloudData?.settings?.categories) ? cloudData.settings.categories : [];
+            const bountyTaskNames = new Set(configuredCategories
+                .filter(category => String(category?.name || '').toLocaleLowerCase().includes('bounty'))
+                .flatMap(category => Array.isArray(category?.tasks) ? category.tasks : [])
+                .map(task => String(task || '').trim().toLocaleLowerCase()));
+            const categories = configuredCategories
+                .map(category => ({
+                    name:String(category?.name || 'Tasks').trim(),
+                    group:String(category?.group || '').trim(),
+                    tasks:[...new Set((Array.isArray(category?.tasks) ? category.tasks : [])
+                        .map(task => String(task || '').trim())
+                        .filter(task => task && !bountyTaskNames.has(task.toLocaleLowerCase()) && !/\bbounty\b/i.test(task)))]
+                }))
+                .filter(category => category.tasks.length && !category.name.toLocaleLowerCase().includes('bounty'));
+            const weeklyTasks = getCompletionTaskNames(weeklyTaskNames);
+            const activity = profile?.activitySnapshot && typeof profile.activitySnapshot === 'object' ? profile.activitySnapshot : null;
+            let completed = activity && Number.isFinite(Number(activity.completed)) ? Number(activity.completed) : 0;
+            let eligible = activity && Number.isFinite(Number(activity.eligible)) ? Number(activity.eligible) : 0;
+            if (!activity) {
+                names.forEach(name => { const rate = getGuildTrackerPreviewWeeklyRate(name, weeklyTasks); completed += rate.completed; eligible += rate.eligible; });
+            }
+            const activityRate = activity && activity.rate !== null && activity.rate !== undefined && Number.isFinite(Number(activity.rate))
+                ? Math.max(0,Math.min(100,Number(activity.rate))) : (eligible ? Math.round(completed / eligible * 100) : null);
+            const focus = profile?.nextFocus && typeof profile.nextFocus === 'object' ? profile.nextFocus : null;
+            const focusHtml = focus?.unavailable
+                ? '<span>No eligible weekly checks remain in this reset period.</span>'
+                : focus?.complete
+                    ? '<span>All eligible weekly checks are complete across tracked characters.</span>'
+                    : focus?.tasks?.length
+                        ? `<strong>${escapeHTML(focus.characterName || 'Next character')} · ${focus.isMain ? 'Main character' : 'Next tracked character'}</strong><span>${focus.tasks.map(task => escapeHTML(task.name || '')).join(' · ')}. ${escapeHTML(focus.note || '')}</span>`
+                        : '<span>Next focus is not available yet.</span>';
+            const archiveEntries = Object.entries(safeObject(cloudData?.weeklyArchive))
+                .filter(([key,value]) => value && typeof value === 'object' && Number.isFinite(Number(key)))
+                .sort((a,b) => Number(a[0]) - Number(b[0])).slice(-5);
+            const archiveRows = getGuildTrackerPreviewArchive(archiveEntries,names);
+            const archiveHtml = archiveRows.length
+                ? `<div class=\"pt-preview-archive-list\">${archiveRows.map(item => `<div class=\"pt-preview-archive-row\"><span>${escapeHTML(item.label)}</span><div class=\"pt-preview-meter\"><span style=\"width:${Math.max(0,Math.min(100,item.rate))}%\"></span></div><strong>${item.rate}%</strong></div>`).join('')}</div>`
+                : '<p class=\"pt-preview-empty\">No archived weekly snapshots are available for these characters yet.</p>';
+            const characterHtml = names.length
+                ? names.map(charName => {
+                    const characterProfile = (Array.isArray(member.characterProfiles) ? member.characterProfiles : []).find(item => identityMatchKey(item?.name || item?.ign) === identityMatchKey(charName));
+                    const weekly = getGuildTrackerPreviewWeeklyRate(charName,weeklyTasks);
+                    const rateText = weekly.rate === null ? '—' : `${weekly.rate}%`;
+                    const categoryHtml = categories.map(category => {
+                        const taskStates = category.tasks.map(taskName => ({ taskName, ...getGuildTrackerPreviewState(charName,taskName) }));
+                        const doneCount = taskStates.filter(item => item.state === 'done').length;
+                        const eligibleCount = taskStates.filter(item => item.state !== 'excluded').length;
+                        const statusRows = taskStates.map(item => `<div class=\"pt-preview-task-row\"><span>${escapeHTML(item.taskName)}</span><span class=\"pt-preview-task-state ${item.state === 'done' ? 'is-done' : item.state === 'marked' ? 'is-marked' : item.state === 'excluded' ? 'is-na' : ''}\">${item.label}</span></div>`).join('');
+                        const groupLabel = category.group ? `${category.group} · ` : '';
+                        return `<details class=\"pt-preview-category\"><summary><span>${escapeHTML(groupLabel + category.name)}</span><small>${doneCount}/${eligibleCount} complete · ${taskStates.length} tasks</small></summary><div class=\"pt-preview-task-list\">${statusRows}</div></details>`;
+                    }).join('');
+                    return `<article class=\"pt-preview-character\"><div class=\"pt-preview-character-head\"><div class=\"pt-preview-character-name\"><strong>${escapeHTML(charName)}</strong><small>${characterProfile?.isMain ? 'Main character' : escapeHTML(characterProfile?.job || 'Registered character')}</small></div><strong class=\"pt-preview-character-rate\">${rateText}</strong></div><div class=\"pt-preview-meter\"><span style=\"width:${weekly.rate === null ? 0 : weekly.rate}%\"></span></div><small class=\"pt-preview-empty\">${weekly.completed} of ${weekly.eligible} eligible weekly checks complete</small><div class=\"pt-preview-character-categories\">${categoryHtml || '<span class=\"pt-preview-empty\">No task categories are available.</span>'}</div></article>`;
+                }).join('')
+                : '<p class=\"pt-preview-empty\">No Tracker characters are currently registered to this member.</p>';
+            host.innerHTML = `
+                <div class=\"pt-member-tracker-preview\">
+                    <div class=\"pt-preview-toolbar\"><div class=\"pt-preview-toolbar-copy\"><p class=\"pt-preview-kicker\">PANTHEON · MEMBER TRACKER</p><h4>${escapeHTML(profile?.pantheonName || member.name || 'Member')}’s Tracker</h4><p>Progress for registered characters and the current weekly reset period.</p><span class=\"pt-preview-readonly\">VIEW ONLY · NO EDITING</span></div><button type=\"button\" class=\"btn btn-secondary\" onclick=\"returnToGuildMemberProfile()\">← Back to profile</button></div>
+                    <div class=\"pt-preview-stats\"><div class=\"pt-preview-stat\"><strong>${activityRate === null ? '—' : `${activityRate}%`}</strong><span>Weekly completion</span><div class=\"pt-preview-meter\"><span style=\"width:${activityRate === null ? 0 : activityRate}%\"></span></div></div><div class=\"pt-preview-stat\"><strong>${completed}/${eligible}</strong><span>Eligible weekly checks complete</span></div><div class=\"pt-preview-stat\"><strong>${names.length}</strong><span>Registered Tracker characters</span></div></div>
+                    <section class=\"pt-preview-section\"><div class=\"pt-preview-section-head\"><h5>Next focus</h5><span>Current reset period</span></div><div class=\"pt-preview-focus\">${focusHtml}</div></section>
+                    <section class=\"pt-preview-section\"><div class=\"pt-preview-section-head\"><h5>Recent weekly history</h5><span>Up to 5 saved weeks</span></div>${archiveHtml}</section>
+                    <section class=\"pt-preview-section\"><div class=\"pt-preview-section-head\"><h5>Character progress</h5><span>${names.length} registered</span></div><div class=\"pt-preview-character-list\">${characterHtml}</div></section>
+                    <div class=\"pt-preview-privacy\">Read-only preview. Bounty assignments and notes, account identifiers, private ledger information, and editing controls are not displayed.</div>
+                </div>`;
+        }
+        function openGuildTrackerPreview() {
+            if (!guildSocialActiveProfile || !guildSocialActiveProfile.memberId) return;
+            renderGuildTrackerPreview(guildSocialActiveProfile);
+        }
+        function returnToGuildMemberProfile() {
+            const profile = guildSocialActiveProfile;
+            if (!profile) return;
+            guildTrackerPreviewMode = false;
+            guildSocialView = 'profile';
+            const title = document.getElementById('guild-social-title');
+            const subtitle = document.getElementById('guild-social-subtitle');
+            if (title) title.textContent = 'Member Profile';
+            if (subtitle) { subtitle.textContent = ''; subtitle.hidden = true; }
+            renderGuildSocialProfile(profile);
+        }
+
         async function loadGuildMemberExtras(profile) {
             const memberId = String(profile?.memberId || '');
             if (!memberId) return;
@@ -9550,7 +9778,8 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
                 profile.activitySnapshot = data.activitySnapshot && typeof data.activitySnapshot === 'object' ? data.activitySnapshot : null;
                 profile.nextFocus = data.nextFocus && typeof data.nextFocus === 'object' ? data.nextFocus : null;
                 profile.isOwnProfile = data.isOwn === true;
-                renderGuildSocialProfile(profile);
+                if (guildTrackerPreviewMode && guildSocialView === 'tracker-preview') renderGuildTrackerPreview(profile);
+                else renderGuildSocialProfile(profile);
             } catch (error) {
                 const host = document.getElementById('guild-social-profile-content');
                 if (host && guildSocialActiveProfile === profile) {
@@ -10630,7 +10859,7 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
             return buildPersonalizedTaskRecommendation(character, taskName, stats, archiveEntries, recentArchiveEntries);
         }
 
-        function initOverviewInsightsCarousel(root) {
+        function initOverviewInsightsCarousel(root, restoreState = null) {
             if (!root) return;
             const frame = root.querySelector('.pt-overview-carousel-frame');
             const track = root.querySelector('.pt-overview-carousel-track');
@@ -10644,7 +10873,13 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
             const count = originals.length;
             if (!count) return;
             const prefersReducedMotion = !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-            let index = 1, paused = prefersReducedMotion, hovered = false, focused = false;
+            const restoredNameIndex = restoreState?.name
+                ? originals.findIndex(node => node.dataset.name === restoreState.name)
+                : -1;
+            const restoredNumericIndex = Math.max(1, Math.min(count, Number(restoreState?.index) || 1));
+            let index = restoredNameIndex >= 0 ? restoredNameIndex + 1 : restoredNumericIndex;
+            let paused = typeof restoreState?.paused === 'boolean' ? restoreState.paused : prefersReducedMotion;
+            let hovered = false, focused = false;
             let dragStart = null, timer = null, transitioning = false, destroyed = false;
             const firstClone = originals[0].cloneNode(true);
             const lastClone = originals[count-1].cloneNode(true);
@@ -10736,24 +10971,33 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
             nextButton.addEventListener('click',next);
             document.addEventListener('visibilitychange',onVisibilityChange);
             setTransform(false);updateStatus();syncPause();start();
-            window.__pantheonOverviewInsightsCarousel={destroy(){
-                if(destroyed)return;destroyed=true;clearInterval(timer);
-                track.removeEventListener('transitionend',onTransitionEnd);
-                frame.removeEventListener('keydown',onKeyDown);
-                frame.removeEventListener('pointerdown',onPointerDown);
-                frame.removeEventListener('pointerup',onPointerUp);
-                frame.removeEventListener('pointercancel',onPointerCancel);
-                root.removeEventListener('mouseenter',onMouseEnter);
-                root.removeEventListener('mouseleave',onMouseLeave);
-                root.removeEventListener('focusin',onFocusIn);
-                root.removeEventListener('focusout',onFocusOut);
-                pauseButton.removeEventListener('click',onPauseClick);
-                prevButton.removeEventListener('click',prev);
-                nextButton.removeEventListener('click',next);
-                document.removeEventListener('visibilitychange',onVisibilityChange);
-            }};
+            const carouselController = {
+                getState(){
+                    const realIndex = ((index - 1) % count + count) % count + 1;
+                    return { index:realIndex, name:originals[realIndex - 1]?.dataset.name || '', paused };
+                },
+                destroy(){
+                    if(destroyed)return;destroyed=true;clearInterval(timer);
+                    track.removeEventListener('transitionend',onTransitionEnd);
+                    frame.removeEventListener('keydown',onKeyDown);
+                    frame.removeEventListener('pointerdown',onPointerDown);
+                    frame.removeEventListener('pointerup',onPointerUp);
+                    frame.removeEventListener('pointercancel',onPointerCancel);
+                    root.removeEventListener('mouseenter',onMouseEnter);
+                    root.removeEventListener('mouseleave',onMouseLeave);
+                    root.removeEventListener('focusin',onFocusIn);
+                    root.removeEventListener('focusout',onFocusOut);
+                    pauseButton.removeEventListener('click',onPauseClick);
+                    prevButton.removeEventListener('click',prev);
+                    nextButton.removeEventListener('click',next);
+                    document.removeEventListener('visibilitychange',onVisibilityChange);
+                    if(window.__pantheonOverviewInsightsCarousel === carouselController) window.__pantheonOverviewInsightsCarousel = null;
+                }
+            };
+            window.__pantheonOverviewInsightsCarousel = carouselController;
         }
         function renderOverviewActivity() {
+            lastOverviewInsightsRenderedAt = Date.now();
             const cont = document.getElementById('overview-activity');
             const completionCont = document.getElementById('overview-character-completion');
             const summary = document.getElementById('overview-insights-summary');
@@ -10770,6 +11014,48 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
                 .sort((a, b) => Number(a[0]) - Number(b[0]))
                 .filter(([, archive]) => archive && typeof archive === 'object');
             const weekStart = Number(cloudData?.lastWeeklyReset) || getTargetResetTimeUTC(true);
+            const insightWeekStart = Number(getTargetResetTimeUTC(true)) || weekStart;
+            const insightTaskOrder = Array.isArray(weeklyTaskNames) ? [...weeklyTaskNames] : [...tasks];
+            const insightCurrentStates = {}, insightCurrentDoneAt = {};
+            uniqueNames.forEach(name => {
+                const codes = [];
+                const completionTimes = {};
+                insightTaskOrder.forEach(taskName => {
+                    if (isPantheonInsightTaskExcluded(taskName)) { codes.push('x'); return; }
+                    const record = getCellRecord(name, taskName);
+                    const state = String(record?.state || 'open');
+                    if (state === 'excluded') { codes.push('x'); return; }
+                    const updatedAt = Number(record?.updatedAt) || 0;
+                    const completedAt = Number(record?.completedAt) || updatedAt;
+                    if (state === 'done' && updatedAt >= insightWeekStart && completedAt >= insightWeekStart) {
+                        codes.push('d');
+                        completionTimes[taskName] = completedAt;
+                    } else codes.push('m');
+                });
+                insightCurrentStates[name] = codes.join('');
+                insightCurrentDoneAt[name] = completionTimes;
+            });
+            const weightedRoster = window.PantheonIntelligence?.analyzeRoster({
+                names:uniqueNames,
+                archives,
+                currentWeek:{
+                    taskOrder:insightTaskOrder,
+                    states:insightCurrentStates,
+                    completedAt:insightCurrentDoneAt,
+                    weekStart:insightWeekStart,
+                    durationMs:7 * 24 * 60 * 60 * 1000,
+                    now:pantheonNow()
+                },
+                taskWeight:getPantheonInsightTaskWeight,
+                isExcludedTask:isPantheonInsightTaskExcluded,
+                maxHistoryWeeks:5,
+                minWeeks:2,
+                minTotalEligible:8,
+                minAverageExposure:4,
+                relativeExposureFloor:0.5,
+                outlierGap:12,
+                minSupportingWeeks:2
+            }) || null;
             const profiles = owner?.characterProfiles || [];
             const metrics = uniqueNames.map(name => {
                 let eligible = 0, done = 0, thisWeekActivity = false, latestTouch = 0, excluded = 0, marked = 0;
@@ -10786,11 +11072,14 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
                 const pendingTasks = states.filter(item => item.state !== 'done' && item.state !== 'excluded').sort((a, b) => (getLootWeight(b.task) - getLootWeight(a.task)) || a.task.localeCompare(b.task));
                 const rate = eligible ? Math.round(done / eligible * 100) : 0;
                 const snapshots = archives.map(([, archive]) => getArchivedCompletionRate(archive, name)).filter(value => value !== null && Number.isFinite(Number(value))).map(Number);
-                const trend = snapshots.length >= 2 ? snapshots[snapshots.length - 1] - snapshots[snapshots.length - 2] : null;
+                const weightedHistory = weightedRoster?.rows?.find(row => row.name.toLocaleLowerCase() === name.toLocaleLowerCase());
+                const trend = weightedHistory?.trendDelta ?? (snapshots.length >= 2 ? snapshots[snapshots.length - 1] - snapshots[snapshots.length - 2] : null);
+                const trendSlope = Number.isFinite(weightedHistory?.trendSlope) ? weightedHistory.trendSlope : null;
+                const trendVolatility = Number.isFinite(weightedHistory?.standardDeviation) ? weightedHistory.standardDeviation : null;
                 const profile = profiles.find(item => item.name.toLocaleLowerCase() === name.toLocaleLowerCase());
                 const weekDone = states.filter(item => item.state === 'done' && item.updatedAt > weekStart).length;
                 const weekMarked = states.filter(item => item.state === 'marked' && item.updatedAt > weekStart).length;
-                return { name, isMain: !!profile?.isMain, eligible, done, pending: Math.max(0, eligible - done), rate, excluded, marked, thisWeekActivity, latestTouch, pendingTasks, trend, states, weekDone, weekMarked };
+                return { name, isMain: !!profile?.isMain, eligible, done, pending: Math.max(0, eligible - done), rate, excluded, marked, thisWeekActivity, latestTouch, pendingTasks, trend, trendSlope, trendVolatility, states, weekDone, weekMarked };
             });
             const recentArchiveEntries = archives.slice(-3);
             const getArchivedCharacterCounts = (archive, characterName) => {
@@ -10807,9 +11096,12 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
             };
             metrics.forEach(item => {
                 const history = recentArchiveEntries.map(([, archive]) => getArchivedCharacterCounts(archive, item.name)).filter(snapshot => snapshot.eligible > 0);
-                item.historyWeeks = history.length;
+                const weightedHistory = weightedRoster?.rows?.find(row => row.name.toLocaleLowerCase() === item.name.toLocaleLowerCase());
+                item.historyWeeks = weightedHistory?.weeksObserved ?? history.length;
                 item.historyActiveWeeks = history.filter(snapshot => snapshot.done > 0).length;
-                item.historyAverageRate = history.length ? Math.round(history.reduce((sum, snapshot) => sum + snapshot.rate, 0) / history.length) : null;
+                item.historyAverageRate = Number.isFinite(weightedHistory?.weightedRate)
+                    ? Math.round(weightedHistory.weightedRate)
+                    : (history.length ? Math.round(history.reduce((sum, snapshot) => sum + snapshot.rate, 0) / history.length) : null);
                 item.lastSavedWeek = history.length ? history[history.length - 1] : null;
             });
             metrics.forEach(item => {
@@ -10972,7 +11264,7 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
             // Current-week pace is deliberately withheld until real activity exists; early-week slides use
             // the previous saved week, task/character fit, and established personal history instead.
             const insightSlides = [];
-            const addInsight = (...args) => insightSlides.push(slide(...args));
+            const addInsight = (...args) => insightSlides.push({ title:String(args[0] || ''), html:slide(...args) });
             const rankedChoices = metrics.flatMap(item => (item.pendingTasks || []).slice(0, 3).map(taskRow => ({
                 character:item,
                 task:taskRow.task,
@@ -10982,6 +11274,82 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
                 || (Number(b.recommendation.w)||0) - (Number(a.recommendation.w)||0)
                 || a.task.localeCompare(b.task));
             const bestChoice = rankedChoices[0] || null;
+            const liveWeekInsight = weightedRoster?.currentWeek;
+            if (liveWeekInsight?.weightedEligible > 0 && (liveWeekInsight.doneCount > 0 || liveWeekInsight.elapsedHours >= 48)) {
+                const livePercent = Math.round(liveWeekInsight.weightedRate || 0);
+                const liveRows = liveWeekInsight.rows
+                    .filter(row => row.eligibleCount > 0)
+                    .sort((a,b) => (Number(b.weightedRate)||0) - (Number(a.weightedRate)||0) || a.name.localeCompare(b.name))
+                    .slice(0,5)
+                    .map(row => ({ name:`${row.name}${row.lowExposureNow ? ' · smaller pool' : ''}`, rate:Math.round(row.weightedRate || 0) }));
+                const momentumText = liveWeekInsight.momentum === 'Picking up'
+                    ? 'The recent normalized completion pace is higher than the preceding observed window.'
+                    : liveWeekInsight.momentum === 'Cooling'
+                        ? 'The recent normalized completion pace is lower than the preceding observed window; this is a timing observation, not a failure signal.'
+                        : liveWeekInsight.momentum === 'Steady'
+                            ? 'The recent and preceding weighted completion pace is broadly steady after adjusting for their observed hours.'
+                            : liveWeekInsight.momentum === 'No recent activity'
+                                ? 'No timestamped weighted completions were recorded in either comparison window. This is a lack of recent events, not evidence of a steady pace.'
+                                : 'The week is still developing or there are not yet enough timestamped completions and observed hours to estimate momentum.';
+                const momentumEvidence = liveWeekInsight.momentumWindowsReady
+                    ? `The comparison normalizes each window to a 24-hour pace (${liveWeekInsight.priorWindowHours} observed prior hours versus ${liveWeekInsight.recentWindowHours} recent hours).`
+                    : 'A momentum comparison is withheld until both observed windows contain at least 24 hours.';
+                const stageText = liveWeekInsight.stage === 'Final stretch' ? 'FINAL STRETCH' : liveWeekInsight.stage === 'Midweek' ? 'MIDWEEK' : 'OPENING DAYS';
+                const timeText = liveWeekInsight.hoursLeft <= 48
+                    ? `${Math.ceil(liveWeekInsight.hoursLeft)} hours remain before reset.`
+                    : `${Math.ceil(liveWeekInsight.elapsedHours)} hours have elapsed in this reset cycle.`;
+                addInsight('Current week momentum', `LIVE WEEK · ${stageText}`,
+                    `${livePercent}% weighted progress across this week’s eligible task pool.`,
+                    `${liveWeekInsight.doneCount} of ${liveWeekInsight.eligibleCount} eligible task checks are complete so far across ${liveWeekInsight.activeCharacters} active character(s). ${momentumText} ${momentumEvidence} N/A and opted-out tasks are excluded, while higher-difficulty and longer group activities carry more weight. This is an interim progress pulse, not a final performance grade. ${timeText}`,
+                    `${liveWeekInsight.doneCount} completed · ${liveWeekInsight.activeCharacters} characters active · ${liveWeekInsight.momentum.toLowerCase()}.`,
+                    'Review live weekly progress', 'Recomputed from the Tracker data already loaded in this tab; no extra database request',
+                    miniRowsCard('Current weighted progress by character', liveRows, 'No current eligible task checks are available yet.'), '◷');
+            }
+
+            const lateWeekCandidates = (liveWeekInsight?.lateWeekComparisons || [])
+                .filter(item => Math.abs(Number(item.delta) || 0) >= 15 && !item.lowExposure)
+                .sort((a,b) => Math.abs(Number(b.delta) || 0) - Math.abs(Number(a.delta) || 0) || a.name.localeCompare(b.name))
+                .slice(0,3);
+            if (lateWeekCandidates.length) {
+                const lead = lateWeekCandidates[0];
+                const direction = lead.delta < 0 ? 'below' : 'ahead of';
+                const impactRows = lateWeekCandidates.map(item => ({
+                    name:`${item.name} · ${item.delta > 0 ? '+' : ''}${Math.round(item.delta)} pts`,
+                    rate:Math.max(0, Math.min(100, Math.round(item.currentRate)))
+                }));
+                addInsight('Late-week trajectory', 'CURRENT WEEK · PERSONAL BASELINE',
+                    `${lead.name} is ${Math.abs(Math.round(lead.delta))} points ${direction} their saved-week weighted baseline so far.`,
+                    `The comparison uses this week's eligible task pool and the character’s own saved weighted history, not a raw roster tie. It is shown only in the final stretch and only after a meaningful current-week sample exists. Open tasks are still pending, not proof of a failed attempt; check whether the task mix or availability changed before drawing conclusions.`,
+                    `${lead.name}: ${Math.round(lead.currentRate)}% this week vs ${Math.round(lead.baselineRate)}% historical weighted baseline.`,
+                    'Review late-week progress', 'Personal weighted comparison · not a gear or capability diagnosis',
+                    miniRowsCard('Late-week progress vs personal baseline', impactRows, 'No material late-week deviation detected.'), '◷');
+            }
+
+            if (weightedRoster?.lowExposure?.length) {
+                const exposureRows = weightedRoster.lowExposure.slice(0,5).map(item => ({
+                    name:`${item.name} · ${roundInsightNumber(item.averageExposure)} tasks/week`,
+                    rate:weightedRoster.referenceExposure
+                        ? Math.round(item.averageExposure / weightedRoster.referenceExposure * 100)
+                        : 0
+                }));
+                const exposureNames = weightedRoster.lowExposure.slice(0,4).map(item => item.name).join(', ');
+                addInsight('Roster exposure', 'PARTICIPATION CONTEXT · SMALLER TASK POOL',
+                    `${weightedRoster.lowExposure.length} character(s) have a smaller eligible task pool than the roster baseline.`,
+                    `${exposureNames} have fewer eligible task observations across the saved weekly snapshots. N/A, opt-out, and non-applicable tasks are excluded from the denominator. These characters are separated from the outlier comparison rather than treated as underperformers; their task pool may simply be smaller by design.`,
+                    `${exposureNames} · smaller recorded task pool, not a performance failure.`,
+                    'Review eligible task pools', 'Exposure is measured from each character’s own eligible tasks per saved week',
+                    miniRowsCard('Eligible weekly exposure vs larger-pool baseline', exposureRows, 'No low-exposure characters detected.'), '◎');
+            }
+
+            if (weightedRoster?.outlier) {
+                const low = weightedRoster.outlier;
+                addInsight('Weighted performance', 'TASK GRAVITY · REPEATED HISTORY',
+                    `${low.name} is the only character with a sustained weighted completion gap.`,
+                    `${low.name} recorded ${Math.round(low.weightedRate)}% task-weighted completion against a comparable roster median of ${Math.round(low.cohortMedian)}%, a ${Math.round(low.gap)}-point gap across ${low.weeksObserved} saved weeks. The signal was supported in ${low.supportingWeeks} separate weeks and excludes N/A/opted-out tasks. It accounts for task difficulty, configured value, effort, and group dependency. This is a tracking pattern, not a gear or capability diagnosis.`,
+                    `${low.name}: ${Math.round(low.weightedRate)}% weighted · ${Math.round(low.gap)} points below the comparable median.`,
+                    'Review the underlying task mix', `${low.confidence} evidence · ${low.supportingWeeks} supporting weeks · last ${low.weeks.length} saved snapshots`,
+                    progressCard('Weighted completion', `${Math.round(low.weightedRate)}%`, `Comparable median ${Math.round(low.cohortMedian)}%`, low.weightedRate, 'Eligible observations', String(low.rawEligible)), '↘');
+            }
 
             if (bestChoice) {
                 const features = getDeadlineTaskFeatures(bestChoice.task, bestChoice.recommendation.activityProfile);
@@ -11175,20 +11543,29 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
             }
 
             // A trend is surfaced only when the change is material; tiny fluctuations are not promoted as insight.
-            const trendCandidates = metrics.filter(item => item.trend !== null && item.historyWeeks >= 2 && Math.abs(item.trend) >= 10)
-                .sort((a,b)=>Math.abs(b.trend)-Math.abs(a.trend) || a.name.localeCompare(b.name));
+            const trendCandidates = metrics.filter(item => item.historyWeeks >= 2 && (
+                    (item.trend !== null && Math.abs(item.trend) >= 10) ||
+                    (item.historyWeeks >= 3 && item.trendSlope !== null && Math.abs(item.trendSlope) >= 6)
+                ))
+                .sort((a,b)=>Math.max(Math.abs(Number(b.trend)||0), Math.abs(Number(b.trendSlope)||0)*1.2)
+                    - Math.max(Math.abs(Number(a.trend)||0), Math.abs(Number(a.trendSlope)||0)*1.2) || a.name.localeCompare(b.name));
             const trendMetric = trendCandidates[0] || null;
             if (trendMetric) {
-                const trendRates = archives.map(([,archive])=>getArchivedCompletionRate(archive,trendMetric.name))
-                    .filter(value=>value!==null && Number.isFinite(Number(value))).map(Number);
+                const weightedHistory = weightedRoster?.rows?.find(row => row.name.toLocaleLowerCase() === trendMetric.name.toLocaleLowerCase());
+                const trendWeeks = (weightedHistory?.weeks || []).filter(week => Number.isFinite(Number(week.weightedRate)));
+                const trendRates = trendWeeks.map(week => Number(week.weightedRate));
                 const trendLatest = trendRates.length ? trendRates[trendRates.length-1] : null;
                 const trendPrior = trendRates.length > 1 ? trendRates[trendRates.length-2] : null;
-                const trendVerb = trendMetric.trend > 0 ? 'rose' : 'fell';
-                const trendDelta = Math.abs(Math.round(trendMetric.trend));
-                addInsight('Weekly pattern', 'HISTORICAL TREND · MATERIAL CHANGE', `${trendMetric.name}'s completion ${trendVerb} ${trendDelta} points in the latest saved week.`,
-                    `The latest two comparable weekly snapshots show ${trendMetric.name} moving from ${Math.round(Number(trendPrior))}% to ${Math.round(Number(trendLatest))}%. A change of this size is worth reviewing, but it does not explain why it happened. Check whether the task mix, character availability, or recorded checkmarks changed before adjusting the plan.`,
-                    `${trendMetric.name}: ${trendVerb} ${trendDelta} points across saved weeks.`, 'Review the historical change', 'Only material changes of 10 points or more are surfaced',
-                    `<aside class="pt-insight-side-card"><div class="pt-insight-side-label">${esc(trendMetric.name)} · saved weekly snapshots</div><div class="pt-insight-history-pair"><div><div class="pt-insight-history-value">${trendPrior === null ? '—' : `${Math.round(Number(trendPrior))}%`}</div><div class="pt-insight-side-caption">Prior snapshot</div></div><div class="pt-insight-history-change">${trendMetric.trend > 0 ? '+' : '−'}${trendDelta} pts</div></div><div class="pt-insight-bar"><span class="${trendMetric.trend < 0 ? 'is-warning' : ''}" style="width:${Math.max(0,Math.min(100,Number(trendLatest)||0))}%"></span></div><div class="pt-insight-side-pair"><span>Latest snapshot</span><strong>${trendLatest === null ? '—' : `${Math.round(Number(trendLatest))}%`}</strong></div></aside>`, '↗');
+                const slope = Number.isFinite(trendMetric.trendSlope) ? trendMetric.trendSlope : trendMetric.trend;
+                const trendVerb = slope > 0 ? 'improved' : 'declined';
+                const trendDelta = Math.abs(Math.round(Number(trendMetric.trend ?? slope)));
+                const trendWindow = trendRates.length >= 3 ? `${trendRates.length} saved weeks` : 'the latest two saved weeks';
+                const variability = Number.isFinite(trendMetric.trendVolatility)
+                    ? ` Week-to-week variation is about ${Math.round(trendMetric.trendVolatility)} points.` : '';
+                addInsight('Weekly pattern', 'HISTORICAL TREND · TASK-WEIGHTED', `${trendMetric.name}'s weighted completion has ${trendVerb} across ${trendWindow}.`,
+                    `${trendMetric.name} moved from ${trendPrior === null ? 'an incomplete baseline' : `${Math.round(trendPrior)}%`} to ${trendLatest === null ? 'an incomplete latest snapshot' : `${Math.round(trendLatest)}%`} task-weighted completion. ${trendRates.length >= 3 ? `The multi-week direction is ${slope > 0 ? 'upward' : 'downward'} (${Math.abs(roundInsightNumber(slope))} points per saved week on the fitted trend).` : `The latest saved-week change is ${trendDelta} points.`}${variability} Task difficulty and eligible opportunities are weighted consistently; N/A/opt-out tasks are not treated as missed. This describes a recorded pattern, not its cause.`,
+                    `${trendMetric.name}: ${trendLatest === null ? '—' : `${Math.round(trendLatest)}%`} latest weighted snapshot · ${trendRates.length} weeks observed.`, 'Review the historical pattern', 'Uses up to five saved weeks · task-weighted · N/A excluded',
+                    `<aside class="pt-insight-side-card"><div class="pt-insight-side-label">${esc(trendMetric.name)} · weighted saved-week snapshots</div><div class="pt-insight-history-pair"><div><div class="pt-insight-history-value">${trendPrior === null ? '—' : `${Math.round(trendPrior)}%`}</div><div class="pt-insight-side-caption">Prior snapshot</div></div><div class="pt-insight-history-change">${slope > 0 ? '+' : '−'}${Math.abs(roundInsightNumber(slope))} / week</div></div><div class="pt-insight-bar"><span class="${slope < 0 ? 'is-warning' : ''}" style="width:${Math.max(0,Math.min(100,Number(trendLatest)||0))}%"></span></div><div class="pt-insight-side-pair"><span>Latest weighted snapshot</span><strong>${trendLatest === null ? '—' : `${Math.round(trendLatest)}%`}</strong></div></aside>`, '↗');
             }
 
             // Time pressure is meaningful late in the week; early-week 0% and generic "not started" states are not.
@@ -11220,8 +11597,11 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
                     `<aside class="pt-insight-side-card"><div class="pt-insight-side-label">Personal history</div><div class="pt-insight-side-value">${archives.length}</div><div class="pt-insight-side-caption">saved weekly snapshots available to learn from</div><div class="pt-insight-history-hint">Suggestions strengthen as more weeks are recorded.</div></aside>`, '✓');
             }
 
-            // Keep the carousel concise and non-repetitive. The order puts actions first, then context.
-            const orderedSlides = insightSlides.slice(0, 6);
+            // Select high-value insights without repeating the same category/format.
+            const orderedInsightItems = window.PantheonIntelligence?.selectDiverseInsights
+                ? window.PantheonIntelligence.selectDiverseInsights(insightSlides, 6)
+                : insightSlides.slice(0, 6);
+            const orderedSlides = orderedInsightItems.map(item => typeof item === 'string' ? item : item.html).filter(Boolean);
             const insightHtml = `${buildDeadlineStrategyBannerHtml('overview')}
               <section class="pt-overview-carousel" aria-label="Activity Insights carousel">
                 <div class="pt-overview-carousel-frame" tabindex="0" role="region" aria-roledescription="carousel" aria-label="Activity Insights. Use the left and right arrow keys to change slides.">
@@ -11240,11 +11620,12 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
                   </div>
                 </div>
               </section>`;
+            const previousCarouselState = window.__pantheonOverviewInsightsCarousel?.getState?.() || null;
             if (window.__pantheonOverviewInsightsCarousel?.destroy) window.__pantheonOverviewInsightsCarousel.destroy();
             if (cont) {
                 cont.setAttribute('aria-live','off');
                 cont.innerHTML = insightHtml;
-                initOverviewInsightsCarousel(cont.querySelector('.pt-overview-carousel'));
+                initOverviewInsightsCarousel(cont.querySelector('.pt-overview-carousel'), previousCarouselState);
             }
 
             const sortedMetrics = [...metrics].sort((a,b) => {
@@ -11904,6 +12285,34 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
             return 'farm';
         }
 
+        // Activity Insights use one stable task-weight model across archived and live weeks.
+        // It reads only the already hydrated local Tracker snapshot; it performs no API/D1 calls.
+        function roundInsightNumber(value) {
+            const numeric = Number(value);
+            return Number.isFinite(numeric) ? Math.round(numeric * 10) / 10 : 0;
+        }
+        function getPantheonInsightTaskWeight(taskName) {
+            const engine = window.PantheonIntelligence;
+            if (!engine?.taskGravity) return 1;
+            const profile = getActivityValueProfile(taskName);
+            const features = getDeadlineTaskFeatures(taskName, profile);
+            return engine.taskGravity({
+                demand:profile?.demandOverride || getTaskDemandTier(taskName),
+                lootWeight:getLootWeight(taskName),
+                activityMultiplier:profile?.multiplier || 1,
+                minutes:features?.minutes || 0,
+                groupDependent:features?.groupDependent === true
+            });
+        }
+        function isPantheonInsightTaskExcluded(taskName) {
+            const value = String(taskName || '').trim();
+            if (!value) return true;
+            return (typeof isBountyTask === 'function' && isBountyTask(value))
+                || (typeof isBountyListTask === 'function' && isBountyListTask(value))
+                || (typeof isExtraDungeonExcludedFromCalculations === 'function' && isExtraDungeonExcludedFromCalculations(value))
+                || /\bbounty\b/i.test(value);
+        }
+
         // Initial BDN role-fit heuristic based on the guild's current recruitment observations.
         // It estimates whether an alt can contribute without competing purely on raw DPS; it is not a claim
         // about exact gear requirements. Class role metadata remains editable in Admin/Role Settings.
@@ -11960,32 +12369,39 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
             for (const [, archive] of weeks) {
                 const order = Array.isArray(archive?.taskOrder) ? archive.taskOrder : weeklyTaskNames;
                 const codes = String(archive?.states?.[character?.name] || '');
-                let done = 0, eligible = 0;
+                let done = 0, eligible = 0, doneWeight = 0, eligibleWeight = 0;
                 order.forEach((otherTask, index) => {
-                    if (otherTask === taskName || isBountyTask(otherTask) || isExtraDungeonExcludedFromCalculations(otherTask) || /\bbounty\b/i.test(otherTask)) return;
+                    if (otherTask === taskName || isPantheonInsightTaskExcluded(otherTask)) return;
                     const code = codes[index] || '';
-                    if (code === 'd') { done++; eligible++; }
-                    else if (code === 'm') eligible++;
+                    if (code !== 'd' && code !== 'm') return;
+                    const weight = getPantheonInsightTaskWeight(otherTask);
+                    eligible++; eligibleWeight += weight;
+                    if (code === 'd') { done++; doneWeight += weight; }
                 });
                 if (!eligible) continue;
                 usableWeeks++;
                 totalDone += done;
                 totalEligible += eligible;
                 if (done >= 2) activeWeeks++;
-                weeklyRates.push(done / eligible);
+                weeklyRates.push(eligibleWeight ? doneWeight / eligibleWeight : 0);
             }
-            let currentDone = 0, currentEligible = 0;
+            let currentDone = 0, currentEligible = 0, currentDoneWeight = 0, currentEligibleWeight = 0;
             getCompletionTaskNames().forEach(otherTask => {
-                if (otherTask === taskName || /\bbounty\b/i.test(otherTask)) return;
+                if (otherTask === taskName || isPantheonInsightTaskExcluded(otherTask)) return;
                 const state = getCellState(character?.name, otherTask);
                 if (state === 'excluded') return;
-                currentEligible++;
-                if (state === 'done') currentDone++;
+                const weight = getPantheonInsightTaskWeight(otherTask);
+                currentEligible++; currentEligibleWeight += weight;
+                if (state === 'done') { currentDone++; currentDoneWeight += weight; }
             });
             const archivedAverage = weeklyRates.length ? weeklyRates.reduce((sum, rate) => sum + rate, 0) / weeklyRates.length : null;
-            const currentRate = currentEligible ? currentDone / currentEligible : 0;
-            const highActivity = activeWeeks >= 2 || currentDone >= 4;
-            const highPerformance = (weeklyRates.length >= 2 && archivedAverage >= 0.55) || (currentDone >= 4 && currentRate >= 0.55);
+            const currentRate = currentEligibleWeight ? currentDoneWeight / currentEligibleWeight : 0;
+            const historicalExposureIsSufficient = usableWeeks >= 2 && totalEligible >= 8 && (totalEligible / usableWeeks) >= 4;
+            const currentExposureIsSufficient = currentEligible >= 6 && currentDone >= 4;
+            const sufficientExposure = historicalExposureIsSufficient || currentExposureIsSufficient;
+            const highActivity = sufficientExposure && (activeWeeks >= 2 || currentDone >= 4);
+            const highPerformance = sufficientExposure &&
+                ((weeklyRates.length >= 2 && archivedAverage >= 0.55) || (currentDone >= 4 && currentRate >= 0.55));
             const qualifies = !!(utilityRole && highActivity && highPerformance);
             const roleDescription = contribution.reason.replace(/^This job/, job || 'This character').replace(/^This character/, job || 'This character');
             return {
@@ -11993,7 +12409,8 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
                 contributionKey:contribution.key, contributionLabel:contribution.label, contributionRoleText:contribution.roleText,
                 contributionRank:contribution.rank, contributionPriorityBonus:contribution.priorityBonus,
                 contributionMultiplier:contribution.multiplier, contributionReason:roleDescription,
-                highActivity, highPerformance, qualifies, usableWeeks, activeWeeks,
+                highActivity, highPerformance, sufficientExposure, qualifies, usableWeeks, activeWeeks,
+                totalEligible, averageEligiblePerWeek:usableWeeks ? roundInsightNumber(totalEligible / usableWeeks) : 0,
                 averageRate: archivedAverage === null ? null : Math.round(archivedAverage * 100),
                 currentRate: Math.round(currentRate * 100), currentDone, currentEligible,
                 reason: qualifies
@@ -12043,18 +12460,10 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
             const recentClear = recentStates.includes('d');
             const anyClear = Number(taskStats.c) > 0;
 
-            // Other completed tasks show that the character was active; they do not prove this raid is impossible.
-            let otherClearCount = 0;
-            for (const [, archive] of (recentArchiveEntries || [])) {
-                const order = Array.isArray(archive?.taskOrder) ? archive.taskOrder : weeklyTaskNames;
-                const codes = String(archive?.states?.[character.name] || '');
-                order.forEach((otherTask, index) => {
-                    if (otherTask !== taskName && !isBountyTask(otherTask) && codes[index] === 'd') otherClearCount++;
-                });
-            }
-            otherClearCount += getCompletionTaskNames().filter(otherTask => otherTask !== taskName && getCellState(character.name, otherTask) === 'done').length;
-            const nonNaObservations = Math.max(0, Number(taskStats.o) - Number(taskStats.x));
-            const naRate = Number(taskStats.o) ? Number(taskStats.x) / Number(taskStats.o) : 0;
+            // A not-completed cell does not tell us whether the player attempted and failed,
+            // chose not to attempt, lacked a party, or simply did not record the result.
+            // Do not infer gear/readiness from unfinished tasks until attempt outcomes exist.
+            const observations = Number(taskStats.o) || 0;
             const withRaidFlags = result => ({ ...result, ...raidFlags });
 
             if (recentClear) {
@@ -12090,28 +12499,9 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
                 });
             }
 
-            // Only repeated, non-N/A misses paired with activity elsewhere can lower a high-end recommendation.
-            // DDN HC is deliberately medium-tier at the Level 70 cap, so failure-risk or lack of DDN clears
-            // never triggers this high-end penalty. BDN remains a separate, group-sensitive endgame decision.
-            const hasRepeatedOtherActivity = otherClearCount >= 2;
-            const observations = Number(taskStats.o) || 0;
-            const enoughEvidence = observations >= 2 && nonNaObservations >= 2 && Number(taskStats.m) >= 2 && naRate <= 0.35 && hasRepeatedOtherActivity;
-            if ((demand === 'high' || demand === 'endgame') && !character.isMain && enoughEvidence) {
-                const strongerEvidence = observations >= 3 && otherClearCount >= 3;
-                let multiplier;
-                if (activityProfile.carryPotential) multiplier = strongerEvidence ? 0.82 : 0.90;
-                else if (demand === 'endgame') multiplier = strongerEvidence ? 0.66 : 0.78;
-                else multiplier = strongerEvidence ? 0.70 : 0.82;
-                let reason = `${observations} archived weeks show this task left unfinished while ${otherClearCount} other completions show that the character was active. This is a cautious ranking signal, not proof the character cannot clear it.`;
-                let label = activityProfile.carryPotential ? 'No recorded clear · group help may fit' : strongerEvidence ? 'Repeated misses · no clear recorded' : 'No clear recorded yet';
-                if (raidUtility) {
-                    reason = raidUtility.utilityRole
-                        ? `${raidUtility.reason} Do not write the character off: if a geared BDN group asks for this utility role, reconsider; otherwise prioritize more achievable weekly rewards.`
-                        : `BDN is Level 70 endgame and needs a suitable geared group. This character has no clear recorded and no configured utility-role fit is visible, so keep it below dependable weekly tasks unless a group specifically wants the character.`;
-                    label = raidUtility.utilityRole ? 'BDN · utility history not yet strong' : 'BDN · group fit unconfirmed';
-                }
-                return withRaidFlags({ multiplier, label, reason, suppress:false, demand });
-            }
+            // The Tracker does not distinguish an attempted failure from an unattempted
+            // task. Keep capability neutral unless the exact activity has a saved clear;
+            // group/role gates below remain separate and are not claims of incapability.
             if (character.isMain && (demand === 'high' || demand === 'endgame')) {
                 return withRaidFlags({ multiplier:1.08, label:'Main high-tier focus', reason:'This is a high-tier target for your Main. Arrange a suitable geared party or guild run for this raid specifically; lower-tier clears do not confirm readiness.', suppress:false, demand });
             }
@@ -14578,7 +14968,7 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
 
         const LANDING_PREFERENCE_KEY = 'pantheon-tracker-default-landing-v1';
         const LANDING_OPTIONS = ['overview', 'tracker-personal', 'team-builder', 'card-database', 'member-roster', 'salary'];
-        const PANTHEON_TOOLS_VERSION = 'v1.7.0-r01';
+        const PANTHEON_TOOLS_VERSION = 'v1.7.0-r02';
         // Recent patch releases are intentionally silent. Keep the welcome/release modal
         // disabled for this build; profile and weekly-report prompts remain independent.
         const WELCOME_RELEASE_MODAL_ENABLED = false;
@@ -15061,7 +15451,19 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
         });
 
         let deadlineModeRefreshTimer = null;
+        let overviewInsightsRefreshTimer = null;
+        let lastOverviewInsightsRenderedAt = 0;
         let lastRenderedDeadlineMode = '';
+        function refreshLiveOverviewInsights(force = false) {
+            if (document.visibilityState !== 'visible') return;
+            const overview = document.getElementById('overview-page');
+            if (!overview || overview.classList.contains('hidden-page')) return;
+            if (!force && Date.now() - lastOverviewInsightsRenderedAt < 5 * 60 * 1000) return;
+            const carousel = document.querySelector('#overview-activity .pt-overview-carousel');
+            // Do not replace carousel DOM while the user is interacting with it.
+            if (carousel && (carousel.matches(':hover') || carousel.contains(document.activeElement))) return;
+            renderOverviewActivity();
+        }
         function refreshDeadlineModeDisplay() {
             if (document.visibilityState !== 'visible') return;
             const pace = getWeeklyPaceContext();
@@ -15079,8 +15481,15 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
             if (deadlineModeRefreshTimer) return;
             lastRenderedDeadlineMode = getDeadlineMode().key;
             deadlineModeRefreshTimer = window.setInterval(refreshDeadlineModeDisplay, 60000);
-            window.addEventListener('focus', refreshDeadlineModeDisplay);
-            document.addEventListener('visibilitychange', refreshDeadlineModeDisplay);
+            overviewInsightsRefreshTimer = window.setInterval(() => refreshLiveOverviewInsights(false), 5 * 60 * 1000);
+            window.addEventListener('focus', () => {
+                refreshDeadlineModeDisplay();
+                refreshLiveOverviewInsights(false);
+            });
+            document.addEventListener('visibilitychange', () => {
+                refreshDeadlineModeDisplay();
+                if (!document.hidden) refreshLiveOverviewInsights(false);
+            });
         }
 
         function showAppPage(page) {
@@ -15641,17 +16050,21 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
      if(!archive||typeof archive!=='object')return null;
      const fallbackOrder=typeof weeklyTaskNames!=='undefined'&&Array.isArray(weeklyTaskNames)?weeklyTaskNames:[];
      const order=Array.isArray(archive.taskOrder)&&archive.taskOrder.length?archive.taskOrder:fallbackOrder;
-     const codes=String(archive.states?.[charName]||'');let done=0,eligible=0;
+     const codes=String(archive.states?.[charName]||'');let done=0,eligible=0,weightedDone=0,weightedEligible=0;
      order.forEach((task,index)=>{
-       if((typeof isBountyTask==='function'&&isBountyTask(task))||(typeof isExtraDungeonExcludedFromCalculations==='function'&&isExtraDungeonExcludedFromCalculations(task)))return;
+       if(isPantheonInsightTaskExcluded(task))return;
        const code=codes[index]||'';
-       if(code==='d'){done++;eligible++;}else if(code==='m'){eligible++;}
+       if(code==='d'||code==='m'){
+         const weight=getPantheonInsightTaskWeight(task);
+         eligible++;weightedEligible+=weight;
+         if(code==='d'){done++;weightedDone+=weight;}
+       }
      });
      // Legacy archives may have a saved rate without the compact state string.
      // Preserve that rate for display, but keep its task count unknown rather than
      // misrepresenting it as zero completed tasks.
      if(!codes && archive.rates && Object.prototype.hasOwnProperty.call(archive.rates,charName) && Number.isFinite(Number(archive.rates[charName])))return {done:null,eligible:null,rate:Number(archive.rates[charName])};
-     return {done,eligible,rate:eligible?Math.round(done/eligible*100):null};
+     return {done,eligible,rate:eligible?Math.round(done/eligible*100):null,weightedDone,weightedEligible,weightedRate:weightedEligible?Math.round(weightedDone/weightedEligible*100):null};
    }
    function previousWeekData(){
      const owner=typeof getCurrentMemberDirectoryEntry==='function'?getCurrentMemberDirectoryEntry():null;
@@ -15662,12 +16075,14 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
      const validRate=x=>x&&x.rate!==null&&x.rate!==undefined&&Number.isFinite(Number(x.rate));
      const rows=latest?names.map(name=>({name,...(readSnapshotCharacter(latest,name)||{})})).filter(validRate):[];
      const summarize=archive=>{
-       if(!archive)return null;let done=0,eligible=0;const rates=[];
-       names.forEach(name=>{const x=readSnapshotCharacter(archive,name);if(!validRate(x))return;rates.push({name,rate:Number(x.rate),done:x.done!==null&&x.done!==undefined&&Number.isFinite(Number(x.done))?Number(x.done):null,eligible:x.eligible!==null&&x.eligible!==undefined&&Number.isFinite(Number(x.eligible))?Number(x.eligible):null});if(x.done!==null&&x.done!==undefined&&x.eligible!==null&&x.eligible!==undefined&&Number.isFinite(Number(x.done))&&Number.isFinite(Number(x.eligible))){done+=Number(x.done);eligible+=Number(x.eligible);}});
-       const rate=eligible?Math.round(done/eligible*100):(rates.length?Math.round(rates.reduce((n,x)=>n+x.rate,0)/rates.length):null);
-       return {rate,rows:rates};
+       if(!archive)return null;let done=0,eligible=0,weightedDone=0,weightedEligible=0,weightedRows=0,legacyRows=0;const rates=[];
+       names.forEach(name=>{const x=readSnapshotCharacter(archive,name);if(!validRate(x))return;rates.push({name,rate:Number(x.rate),weightedRate:Number.isFinite(x.weightedRate)?Number(x.weightedRate):null,done:x.done!==null&&x.done!==undefined&&Number.isFinite(Number(x.done))?Number(x.done):null,eligible:x.eligible!==null&&x.eligible!==undefined&&Number.isFinite(Number(x.eligible))?Number(x.eligible):null});if(Number.isFinite(x.weightedDone)&&Number.isFinite(x.weightedEligible)&&Number(x.weightedEligible)>0){weightedDone+=Number(x.weightedDone);weightedEligible+=Number(x.weightedEligible);weightedRows++;}else legacyRows++;if(x.done!==null&&x.done!==undefined&&x.eligible!==null&&x.eligible!==undefined&&Number.isFinite(Number(x.done))&&Number.isFinite(Number(x.eligible))){done+=Number(x.done);eligible+=Number(x.eligible);}});
+       const fullyWeighted=weightedRows>0&&legacyRows===0;
+       const rawRate=eligible&&rates.every(x=>x.done!==null&&x.eligible!==null)?Math.round(done/eligible*100):(rates.length?Math.round(rates.reduce((n,x)=>n+x.rate,0)/rates.length):null);
+       const rate=fullyWeighted?Math.round(weightedDone/weightedEligible*100):rawRate;
+       return {rate,rows:rates,weighted:fullyWeighted,weightedDone,weightedEligible,weightedRows,legacyRows};
      };
-     return {names,rows,current:summarize(latest),previous:summarize(prior)};
+     return {names,rows,current:summarize(latest),previous:summarize(prior),archives};
    }
    function setStat(id,value,detail,trend=''){
      const valueEl=$('#'+id),detailEl=$('#'+id+'-detail');
@@ -15679,21 +16094,45 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
      try{data=previousWeekData();}catch(_){data={names:[],rows:[],current:null,previous:null};}
      setStat('r22-stat-characters',String(data.names.length),data.names.length===1?'1 registered character':'Registered characters');
      if(data.current?.rate!==null&&data.current?.rate!==undefined){
-       let trend='neutral',detail='Previous completed week';
+       let trend='neutral',detail=data.current.weighted?'Previous completed week · task-weighted':'Previous completed week · legacy unweighted snapshot';
        if(data.previous?.rate!==null&&data.previous?.rate!==undefined){
          const delta=data.current.rate-data.previous.rate;
          trend=delta>0?'up':delta<0?'down':'neutral';
-         detail=delta>0?`↑ Up ${delta} pts vs prior week`:delta<0?`↓ Down ${Math.abs(delta)} pts vs prior week`:'→ Unchanged vs prior week';
+         detail=(delta>0?`↑ Up ${delta} pts vs prior week`:delta<0?`↓ Down ${Math.abs(delta)} pts vs prior week`:'→ Unchanged vs prior week') + (data.current.weighted && data.previous.weighted ? ' · task-weighted' : '');
        } else detail='Previous completed week · no earlier week to compare';
        setStat('r22-stat-completion',`${data.current.rate}%`,detail,trend);
      } else setStat('r22-stat-completion','—','No previous-week snapshot yet');
      if(data.rows.length>=2){
-       const byRate=[...data.rows].sort((a,b)=>a.rate-b.rate||a.name.localeCompare(b.name));
-       const low=byRate[0],lowTies=byRate.filter(x=>x.rate===low.rate),spread=byRate[byRate.length-1].rate-low.rate;
        const profiles=(typeof getCurrentMemberDirectoryEntry==='function'?(getCurrentMemberDirectoryEntry()?.characterProfiles||[]):[]);
        const classOf=name=>{const p=profiles.find(x=>String(x.name||'').trim().toLocaleLowerCase()===String(name).trim().toLocaleLowerCase());return String(p?.job||p?.className||p?.class||'Class not recorded');};
-       if(spread===0)setStat('r22-stat-outlier','No outlier','All characters tied at the same completion rate');
-       else {const outlierText=lowTies.map(x=>`${x.name} (${classOf(x.name)})`).join(' · ');setStat('r22-stat-outlier',lowTies.length>1?`${lowTies.length}-way tie`:outlierText,`${low.rate}% complete · lowest${lowTies.length>1?' · '+outlierText:''}`,'down');}
+       let weighted = null;
+       try {
+         weighted = window.PantheonIntelligence?.analyzeRoster({
+           names:data.names,
+           archives:data.archives || [],
+           taskWeight:getPantheonInsightTaskWeight,
+           isExcludedTask:isPantheonInsightTaskExcluded,
+           maxHistoryWeeks:5,
+           minWeeks:2,
+           minTotalEligible:8,
+           minAverageExposure:4,
+           relativeExposureFloor:0.5,
+           outlierGap:12,
+           minSupportingWeeks:2
+         }) || null;
+       } catch (_) { weighted = null; }
+       if(weighted?.outlier){
+         const low=weighted.outlier;
+         setStat('r22-stat-outlier',`${low.name} (${classOf(low.name)})`,`${Math.round(low.weightedRate)}% task-weighted · ${low.supportingWeeks}/${low.weeksObserved} weeks support the gap · ${Math.round(low.gap)} pts below median · ${low.confidence.toLowerCase()} confidence`,'down');
+       } else {
+         const smallPool=weighted?.lowExposure?.length || 0;
+         const detail=weighted?.comparableCount < 2
+           ? `Not enough comparable history · ${smallPool} smaller task pool(s) kept separate`
+           : weighted?.tiedLowestCount > 1
+             ? `Lowest weighted scores are still tied · ${smallPool} smaller task pool(s) excluded`
+             : `No sustained, material weighted gap · ${smallPool} smaller task pool(s) excluded`;
+         setStat('r22-stat-outlier','No reliable outlier',detail,'neutral');
+       }
        const countRows=data.rows.filter(x=>Number.isFinite(x.done));
        const ranked=countRows.length?countRows:[...data.rows];
        const completed=x=>Number.isFinite(x.done)?x.done:x.rate;

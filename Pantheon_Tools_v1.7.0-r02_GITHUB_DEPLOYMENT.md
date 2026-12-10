@@ -1,0 +1,83 @@
+# Pantheon Tools 1.7.0-r02 — GitHub deployment
+
+## Deploy
+
+1. Download and extract `Pantheon_Tools_v1.7.0-r02_GITHUB_PACKAGE.zip`.
+2. Copy the extracted root contents into your existing local clone of `pantheonguilddn/dntrckr`, replacing matching files. Keep the `.git` folder and repository-only files that are not included in the package.
+3. Confirm the package includes `index.html`, `pantheon-intelligence.js`, and `version.json`. These files are one release set and must be deployed together.
+4. Review the changes, then commit and push to the branch already configured as the Cloudflare Pages production branch.
+
+Example:
+
+```bash
+git add -A
+git commit -m "Pantheon Tools 1.7.0-r02 - normalize live insights momentum"
+git push origin main
+```
+
+Replace `main` if the production branch has a different name. Cloudflare Pages should build automatically from the connected GitHub branch.
+
+5. In Cloudflare Pages → `dntrckr` → Deployments, confirm the production deployment succeeds.
+6. Confirm `https://dntrckr.pages.dev/version.json` reports:
+
+```json
+{
+  "build": "1.7.0-r02",
+  "version": "v1.7.0-r02"
+}
+```
+
+Also confirm the page title reads `Pantheon Tools v1.7.0-r02`. The title, application marker, and manifest must all match.
+
+## Important release consistency note
+
+Do not upload only `version.json`, only `index.html`, or the helper as a separate deployment. The HTML references `./pantheon-intelligence.js`; the version manifest and running application marker must be the same build. Deploy the full package as one Pages release. The existing refresh guard remains in place to avoid repeated cache-busting reloads if one Cloudflare edge temporarily serves an older cached HTML shell.
+
+If `/version.json` and the page title temporarily report different builds immediately after deployment, do not clear browser storage or repeatedly reload the Tracker. Confirm that the Pages deployment completed and allow the edge cache to converge; the app's existing guard will pause rather than enter an endless reload loop.
+
+## Activity Insights changes
+
+- Task gravity accounts for demand tier, Loot Weight, activity-value profile, estimated duration, and group dependency.
+- N/A/opt-out and bounty tasks are excluded from scoring. Missing legacy archive codes are unknown, not failures.
+- Characters with smaller eligible task pools are identified separately and excluded from outlier comparisons when exposure is insufficient; the exposure benchmark is anchored to the larger-pool third of the roster.
+- A unique outlier requires repeated weekly support and a material weighted gap. Close lowest-score ties stay ties.
+- Current-week progress and late-week comparisons use the already-hydrated Tracker snapshot and saved weekly history.
+- **Momentum comparison is corrected:** each observed window is normalized to a 24-hour pace. The engine accounts for the actual duration available in the current week; it does not compare a partial 24-hour previous window with a full 48-hour recent window as raw totals. It waits until both observed windows contain at least 24 hours and at least three current-week completions are timestamped. If both observed windows have zero completions, the insight explicitly reports no recent activity rather than a steady pace.
+- **Live refresh is local:** Overview insights recalculate every five minutes while Overview is visible, and on focus/return when due. It skips while the carousel is being interacted with and restores the active insight and pause state after a refresh. It performs no API or D1 request.
+- The `m` state is not interpreted as an attempted failure or a gear diagnosis.
+
+The insight helper is deterministic. It adapts as current-week checkmarks arrive, time advances, and weekly archives accumulate; it does not persist a machine-learned profile.
+
+## Member Tracker preview
+
+The release retains the **View Tracker** action on another member's Online profile. The preview shows that member's current character progress, weekly activity, next focus, and up to five saved weekly archive snapshots. It is read-only and omits bounty assignments/notes, task notes, account identifiers, private ledger data, and edit controls.
+
+This feature uses the already-hydrated Tracker snapshot and existing profile endpoint. It requires no D1 schema change, manual SQL, new API route, binding, or additional environment variable. No progress-save endpoint is called by the preview.
+
+## Preserved configuration and data
+
+- Keep the existing Cloudflare Pages project and production branch.
+- Keep the existing D1 database and `PANTHEON_DB` binding.
+- Keep the current Discord OAuth client ID/secret, bootstrap admin settings, and all other environment variables.
+- Do not create a new Pages project or database.
+- Do not clear browser storage, delete sessions, reset D1, run destructive SQL, or remove the old Tracker record.
+
+## D1/read-budget impact
+
+The Activity Insights helper is a static browser-side calculation over `cloudData` already loaded by the Tracker. It contains no network, Cache API, IndexedDB, or D1 access. The five-minute Overview refresh only reruns this in-memory calculation and does not fetch data. No Cloudflare Function or SQL schema changes are included. Existing r01 polling and cache workload remains unchanged; this release does not guarantee that the pre-existing production workload can never exhaust a daily allowance.
+
+Continue to monitor Cloudflare D1 → Insights → Rows Read and Top Queries by Rows Read after deployment.
+
+## Post-deployment checks
+
+1. Check `/version.json` for `1.7.0-r02` and the browser title for `Pantheon Tools v1.7.0-r02`.
+2. Open Overview and confirm Activity Insights render. Leave it open for at least five minutes and confirm live momentum updates without jumping the carousel back to the first slide or changing its pause state.
+3. Verify hour-72 momentum does not compare a partial prior window with a full recent window as raw totals. The narrative should state the normalized 24-hour basis and observed hours.
+4. Confirm N/A/opt-out tasks do not reduce completion rates and close weighted ties are not labelled as a unique outlier.
+5. Open Tracker and confirm your own registered characters can still be edited and saves are acknowledged.
+6. Confirm other members' checkboxes and bounty notes remain read-only in Admin View/View As.
+7. From the Online member list, open another member's profile and select **View Tracker**. Confirm no task notes, bounty assignments, private ledger data, or edit controls are shown.
+8. Verify the forum GIF, Salary Calculator Clear button, Events banner, and other existing features.
+9. Watch Cloudflare D1 → Insights → Rows Read and Top Queries by Rows Read. Compare against the same period and a similar number of open tabs.
+
+No live production D1 test, Discord OAuth test, or browser visual test was performed while preparing this package.
