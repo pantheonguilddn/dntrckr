@@ -1,23 +1,16 @@
-# Pantheon Tools 1.7.0-r01 — GitHub deployment
+# Pantheon Tools 1.7.0-r01 — contingency deployment
 
-## Deploy
+## Package
 
-1. Download and extract `Pantheon_Tools_v1.7.0-r01_GITHUB_PACKAGE.zip`.
-2. Copy the extracted root contents into the existing local clone of `pantheonguilddn/dntrckr`, replacing matching files. Keep the `.git` folder and repository-only files that are not included in the package.
-3. Commit and push to the branch already configured as the Cloudflare Pages production branch.
+Use the complete `Pantheon_Tools_v1.7.0-r01_ROSTER_CACHE_FIX_GITHUB_PACKAGE.zip`. Do not mix selected files from r02/r03 into it. The HTML, `pantheon-intelligence.js`, `version.json`, and Cloudflare Functions are a matched release set.
 
-Example:
+## Deploy to the existing project
 
-```bash
-git add -A
-git commit -m "Pantheon Tools 1.7.0-r01 - r58 baseline and D1 read containment"
-git push origin main
-```
-
-Replace `main` if the production branch has a different name. Cloudflare Pages should build automatically from the connected GitHub branch.
-
-4. In Cloudflare Pages → `dntrckr` → Deployments, confirm the production deployment succeeds.
-5. Confirm `https://dntrckr.pages.dev/version.json` reports:
+1. Extract the ZIP. The extracted root should directly contain `index.html`, `admin.html`, `functions/`, `pantheon-intelligence.js`, `_headers`, `version.json`, `schema.sql`, and the existing static assets.
+2. Replace the matching application files in the existing `pantheonguilddn/dntrckr` working copy / configured production branch. Preserve `.git` and any repository-only files not included in the package.
+3. Deploy using the existing Cloudflare Pages Git-connected workflow. Do not create a new Pages project or point production at a new branch.
+4. Wait until the Pages production deployment reports success, then perform one hard refresh (`Ctrl+F5`). This is a same-version R01 fallback, so the in-app version checker will not see it as a newer build.
+5. Verify `https://dntrckr.pages.dev/version.json` reports:
 
 ```json
 {
@@ -26,38 +19,39 @@ Replace `main` if the production branch has a different name. Cloudflare Pages s
 }
 ```
 
-## Important timing note for a nearly exhausted D1 Free allowance
+Also confirm the page title is `Pantheon Tools v1.7.0-r01`.
 
-A rollback does not refund rows already read during the current day. Cloudflare resets the Free daily row-read allowance at midnight UTC. If the current usage is still close to 5 million, wait until after that daily reset before deploying and testing this release. Do not deploy multiple versions or repeatedly refresh during the remaining allowance window.
+## Preserve production configuration
 
-## Preserved configuration and data
-
-- Keep the existing Cloudflare Pages project and production branch.
+- Keep the current Cloudflare Pages project and production branch.
 - Keep the existing D1 database and `PANTHEON_DB` binding.
-- Keep the current Discord OAuth client ID/secret, bootstrap admin settings, and all other environment variables.
-- Do not create a new Pages project or database.
-- Do not clear browser storage, delete sessions, reset D1, run destructive SQL, or remove the old Tracker record.
+- Keep Discord OAuth client ID/secret, bootstrap-admin settings, and all existing environment variables.
+- Do not clear local storage, delete sessions, reset D1, remove the main Tracker record, run destructive SQL, or create a separate Worker/Cron Trigger.
+- `schema.sql` is included as a reference only; this package requires no manual SQL step.
 
-## Schema upgrade
+## CPU and loading-state safeguards
 
-The application performs a one-time additive storage upgrade from schema version 1 to 2 when the existing administrator provisioning path first runs. It adds the weekly archive/reset-state tables if absent and creates missing indexes with `IF NOT EXISTS`. It does not drop or rebuild r58 indexes, erase existing rows, or backfill the full Tracker. No manual SQL or separate Worker deployment is required.
+This package contains a 60-second edge cache for the complete hydrated `/latest` response, a 300-row-per-feed cap for incremental `/changes` (900 rows total per invocation), and revision-safe pagination. It also removes table-wide count scans from routine admin readiness, bounds the browser readiness/full/delta requests with timeouts, avoids a second full snapshot when a local snapshot is already available, and backs off after repeated cloud-sync failures. These measures target the known expensive Tracker paths; they cannot guarantee the account-wide Workers CPU quota will never be reached.
 
-## What changes operationally
+## Online Roster membership and refresh
 
-- Member checkbox saves remain owner-scoped, immediate, per-character, capped at 40 edits per request, and acknowledged by D1. Pending local saves continue to retry.
-- Other members' changes can take up to 2 minutes to appear while Tracker is open and up to 5 minutes elsewhere.
-- Presence/member-list updates refresh every 5 minutes. The last known avatar is used for offline members. Forum, Messages, Presence and Profiles share a 30-second cache of minimal member-directory fields; it never includes private cells or message content.
-- The weekly reset remains on Saturday at 09:00 Manila time. Inactive members catch up when they return; this package does not include the deferred scheduled Reset Worker.
-- No new secret, Cron Trigger, or separate Worker setup is required.
+The Online Roster is a Discord-account presence list. Its account rows come from enabled `allowed_users` records, and online/offline status comes from `user_presence` heartbeats. The Member Roster (`settings.memberDirectory`) is a separate character/owner registry. Adding a Member Roster entry and its characters alone does not approve a Discord account or create a presence identity.
 
-## Post-deployment checks
+For a new person to appear in the Online Roster, add/enable their numeric Discord ID in Admin Console → Allowlist. To show their Pantheon name and registered characters on that account, link the enabled Discord ID to the correct Member Roster owner in the ownership audit. They will appear as Offline until they sign in and send a presence heartbeat; after that they appear as Online.
 
-1. Check `/version.json` for `1.7.0-r01`.
-2. Open Tracker and confirm your own registered characters can still be edited.
-3. Confirm other members' checkboxes and bounty notes remain read-only in Admin View/View As.
-4. Make one test checkbox change on your own character and verify it receives a server acknowledgement.
-5. Verify the forum GIF, Activity Insights, Salary Calculator Clear button, and Events banner.
-6. Member-directory and presence cache entries are local to each Cloudflare data centre and expire within 30–60 seconds. A roster/profile change can therefore take up to 30 seconds to appear through Forum, Messages, Presence or Profiles.
-7. Watch Cloudflare D1 → Insights → Rows Read and Top Queries by Rows Read. Compare against the same period and similar number of open tabs. If the counter continues rising unusually fast, inspect the live top query before making more code changes.
+This package now invalidates the directory and presence cache in the current Cloudflare data centre after committed Member Roster changes, character registration edits, owner-link changes, display-name updates, and allowlist additions/removals. Other data centres retain their bounded five-minute cache expiry, because Cloudflare Cache API entries are local to each data centre.
 
-No live production D1 test or deployment was performed while preparing this package.
+## Low-allowance contingency
+
+A rollback cannot refund rows already read during the current UTC day. Avoid repeated test deployments and repeated refreshes while the allowance is nearly exhausted. After deployment, make one normal load and verify the release marker. Monitor D1 → Insights → Top Queries by Rows Read and compare the query mix after cache warm-up. The five-minute caches are local to each Cloudflare data centre, so this release reduces repeated reads but cannot guarantee zero cold-cache reads or a globally fixed daily total.
+
+## Post-deployment smoke check
+
+- Confirm the Tracker indicator leaves “Checking…” and reports either the last successful check or a bounded retry message if Cloudflare is unavailable.
+- In Network, a normal Tracker refresh should primarily use `/status`; `/latest` should be needed only for a missing local snapshot, a shared-record change, or a structural invalidation. `/changes` may return multiple bounded pages when catching up from an old cursor.
+
+- Open the Tracker and confirm registered characters and progress appear.
+- Make one checkbox edit on a character you own and confirm it saves.
+- Confirm another member's progress remains read-only in Admin/View As.
+- Open Guild Presence from the left rail, close it using ×, then reopen it from the same rail button.
+- Confirm Activity Insights renders and Member Profile / Tracker preview remain available.

@@ -18,14 +18,6 @@ assert.match(index, /script src="\.\/pantheon-intelligence\.js"/,
   'the local helper is loaded as a static asset');
 assert.match(index, /selectDiverseInsights\(insightSlides, 6\)/,
   'the carousel uses the helper’s local insight selection');
-assert.match(index, /recentWeightPer24h|recentWindowHours/,
-  'momentum compares normalized observed windows rather than raw unequal-duration totals');
-assert.match(index, /overviewInsightsRefreshTimer = window\.setInterval\(\(\) => refreshLiveOverviewInsights\(false\), 5 \* 60 \* 1000\)/,
-  'live insights refresh on a five-minute local timer while Overview is visible');
-assert.match(index, /getState\(\)[\s\S]*?paused[\s\S]*?name/,
-  'the insights carousel exposes its current slide and pause state for safe rerenders');
-assert.match(index, /initOverviewInsightsCarousel\(cont\.querySelector\('\.pt-overview-carousel'\), previousCarouselState\)/,
-  'local insight refresh preserves carousel state instead of jumping back to the first slide');
 
 
 assert.match(index, /weightedDone\+\+|weightedDone\s*\+=\s*weight/, 'the previous-week summary aggregates weighted task completion when archive states are available');

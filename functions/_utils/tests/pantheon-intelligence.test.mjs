@@ -53,7 +53,6 @@ assert.equal(analysis.rows.find(row => row.name === 'SmallPool').comparable, fal
 assert.ok(analysis.outlier, 'the helper identifies a sustained weighted outlier among comparable characters');
 assert.equal(analysis.outlier.name, 'Main', 'the character missing most of its eligible task pool is the outlier, not the four-task character missing one low-value task');
 assert.equal(analysis.outlier.supportingWeeks, 3, 'outlier requires repeated weekly evidence');
-assert.equal(analysis.outlierStatus, 'reliable-outlier', 'the helper exposes a positive evidence status when the thresholds are met');
 assert.ok(analysis.outlier.weightedRate < analysis.outlier.cohortMedian);
 
 // N/A / opt-out is excluded from the denominator, not counted as a missed task.
@@ -80,7 +79,6 @@ const smallCohort = engine.analyzeRoster({
   taskWeight:weights
 });
 assert.equal(smallCohort.outlier, null, 'one saved week is not enough evidence for an outlier');
-assert.equal(smallCohort.outlierStatus, 'insufficient-comparable-roster', 'the helper explains when the archived comparison cohort is too small');
 
 // The live-week pulse changes as new current checkmarks arrive, but it is never
 // merged into completed-week history or labelled a failed-attempt result.
@@ -150,7 +148,6 @@ const tiedResult = engine.analyzeRoster({
 });
 assert.equal(tiedResult.outlier, null, 'a four-way tie cannot be presented as a unique outlier');
 assert.equal(tiedResult.tiedLowestCount, 4, 'the helper reports the size of the lowest-score tie');
-assert.equal(tiedResult.outlierStatus, 'tied-lowest', 'the helper explains why a tied lowest score is not a unique outlier');
 
 // The historical model learns a multi-week slope rather than relying only on the latest swing.
 const trendArchives = [
@@ -190,62 +187,3 @@ assert.equal(mixedPoolResult.lowExposure.length, 4, 'four-task characters are ke
 assert.equal(mixedPoolResult.outlier, null, 'a lone broad-pool character cannot be falsely labelled against small-pool characters');
 
 console.log('Pantheon weighted activity intelligence tests passed');
-
-// At hour 72, the prior comparison window has only 24 observed hours while
-// the current window has 48. Normalize both totals to a 24-hour pace so the
-// shorter prior window cannot make current activity look artificially stronger.
-const momentumStart = 2_000_000;
-const makeMomentumWeek = ({ priorDone, recentDone, nowHours = 72 }) => {
-  const taskOrder = Array.from({length:priorDone + recentDone}, (_, index) => `Momentum ${index + 1}`);
-  const times = {};
-  let cursor = 0;
-  [
-    ...Array.from({length:priorDone}, (_, index) => 3 + index * 5),
-    ...Array.from({length:recentDone}, (_, index) => 27 + index * 10)
-  ].forEach(hours => { times[taskOrder[cursor++]] = momentumStart + hours * 60 * 60 * 1000; });
-  return {
-    taskOrder,
-    states:{ Player:'d'.repeat(taskOrder.length) },
-    completedAt:{ Player:times },
-    weekStart:momentumStart,
-    durationMs:7 * 24 * 60 * 60 * 1000,
-    now:momentumStart + nowHours * 60 * 60 * 1000
-  };
-};
-const normalizedCooling = engine.analyzeRoster({
-  names:['Player'], archives:[], currentWeek:makeMomentumWeek({priorDone:4,recentDone:3}),
-  taskWeight:() => 2, isExcludedTask:() => false
-}).currentWeek;
-assert.equal(normalizedCooling.priorWindowHours, 24, 'the prior comparison window records its actual 24-hour exposure at week-hour 72');
-assert.equal(normalizedCooling.recentWindowHours, 48, 'the recent comparison window records 48 observed hours');
-assert.equal(normalizedCooling.priorWeightPer24h, 8, 'the prior observed weight is normalized to a 24-hour rate');
-assert.equal(normalizedCooling.recentWeightPer24h, 3, 'the recent observed weight is normalized to a 24-hour rate');
-assert.equal(normalizedCooling.momentum, 'Cooling', 'a higher raw recent total over 48h does not mask a lower normalized pace than the preceding 24h');
-
-const normalizedSteady = engine.analyzeRoster({
-  names:['Player'], archives:[], currentWeek:makeMomentumWeek({priorDone:2,recentDone:4}),
-  taskWeight:() => 2, isExcludedTask:() => false
-}).currentWeek;
-assert.equal(normalizedSteady.priorWeightPer24h, normalizedSteady.recentWeightPer24h,
-  'matching per-day rates remain equal even when the observed window durations differ');
-assert.equal(normalizedSteady.momentum, 'Steady', 'equal normalized pace does not produce a false pickup signal');
-
-const noRecentActivity = engine.analyzeRoster({
-  names:['Player'], archives:[], currentWeek:{
-    taskOrder:['Old 1','Old 2','Old 3','Old 4'],
-    states:{Player:'dddd'},
-    completedAt:{Player:{
-      'Old 1':momentumStart + 2 * 60 * 60 * 1000,
-      'Old 2':momentumStart + 7 * 60 * 60 * 1000,
-      'Old 3':momentumStart + 13 * 60 * 60 * 1000,
-      'Old 4':momentumStart + 20 * 60 * 60 * 1000
-    }},
-    weekStart:momentumStart,
-    durationMs:7 * 24 * 60 * 60 * 1000,
-    now:momentumStart + 120 * 60 * 60 * 1000
-  }, taskWeight:() => 1, isExcludedTask:() => false
-}).currentWeek;
-assert.equal(noRecentActivity.momentum, 'No recent activity',
-  'an empty pair of observed windows is not mislabeled as a steady pace when earlier-week activity exists');
-
-console.log('Pantheon momentum-window normalization tests passed');

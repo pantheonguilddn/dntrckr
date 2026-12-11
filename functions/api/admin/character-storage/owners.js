@@ -1,5 +1,6 @@
 import { jsonResponse, requireAdmin } from '../../../_utils/auth.js';
 import { decodePantheonCompactRecord, encodePantheonCompactRecord } from '../../../_utils/compact.js';
+import { invalidateCommunityDirectoryCache } from '../../../_utils/community.js';
 import { repairBootstrapAdminOwnerLinks, resolveDiscordOwnerMember } from '../../../_utils/registration-guard.js';
 import {
   bumpCharacterStorageRevision,
@@ -52,7 +53,7 @@ async function readMainRecord(env) {
   return { row, record };
 }
 
-async function enableAllRegisteredCharacters(env, session) {
+async function enableAllRegisteredCharacters(env, session, request) {
   for (let attempt = 1; attempt <= 4; attempt++) {
     const { row, record } = await readMainRecord(env);
     const settings = record.settings;
@@ -144,6 +145,7 @@ async function enableAllRegisteredCharacters(env, session) {
       WHERE id = ? AND record_json = ?
     `).bind(packed, now, MAIN_ID, String(row.record_json)).run();
     if (Number(saved?.meta?.changes) !== 1) continue;
+    await invalidateCommunityDirectoryCache(request);
 
     // Re-enable / create only the registered owners. Existing owner-link columns are
     // deliberately left untouched; only tracker_enabled / active are updated. The
@@ -399,7 +401,7 @@ async function buildAudit(env, record, session) {
   };
 }
 
-async function commitMemberDirectoryChange(env, session, mutate, action, details = {}) {
+async function commitMemberDirectoryChange(env, session, mutate, action, details = {}, request = null) {
   for (let attempt = 1; attempt <= 4; attempt++) {
     const { row, record } = await readMainRecord(env);
     const members = arr(record.settings.memberDirectory);
@@ -419,6 +421,7 @@ async function commitMemberDirectoryChange(env, session, mutate, action, details
       WHERE id = ? AND record_json = ?
     `).bind(packed, now, MAIN_ID, String(row.record_json)).run();
     if (Number(saved?.meta?.changes) === 1) {
+      await invalidateCommunityDirectoryCache(request);
       try {
         await syncCharacterIndexes(env, record, now);
         await bumpCharacterStorageRevision(env, now);
@@ -533,7 +536,7 @@ export async function onRequestPost(context) {
     }
 
     if (action === 'track-all-registered') {
-      const result = await enableAllRegisteredCharacters(context.env, session);
+      const result = await enableAllRegisteredCharacters(context.env, session, context.request);
       return jsonResponse({ ok:true, action, ...result });
     }
 
@@ -557,7 +560,7 @@ export async function onRequestPost(context) {
         const changed = repairBootstrapAdminOwnerLinks(record, session);
         if (String(owner.profileConfirmedDiscordId || '').trim() !== String(session.discordId) || owner.isBootstrapPersonalOwner !== true) throw new Error('The bootstrap Discord identity could not be safely assigned to the personal owner.');
         return changed;
-      }, 'repair-bootstrap-admin-owner-links', { personalOwnerName:String(context.env.BOOTSTRAP_ADMIN_PERSONAL_OWNER_NAME || session.personalOwnerName || 'Cho') });
+      }, 'repair-bootstrap-admin-owner-links', { personalOwnerName:String(context.env.BOOTSTRAP_ADMIN_PERSONAL_OWNER_NAME || session.personalOwnerName || 'Cho') }, context.request);
       return jsonResponse({ ok:true, action, changed:result.changed });
     }
 
@@ -586,7 +589,7 @@ export async function onRequestPost(context) {
         member.profileConfirmedDiscordId = '';
         member.profileConfirmedAt = 0;
         return true;
-      }, 'clear-member-roster-owner-discord-link', { memberId, expectedDiscordId });
+      }, 'clear-member-roster-owner-discord-link', { memberId, expectedDiscordId }, context.request);
       return jsonResponse({ ok:true, action, changed:result.changed });
     }
 
@@ -617,7 +620,7 @@ export async function onRequestPost(context) {
         member.profileConfirmedAt = Date.now();
         if (discordId === String(context.env.BOOTSTRAP_ADMIN_DISCORD_ID || '').trim()) member.isBootstrapPersonalOwner = true;
         return true;
-      }, 'link-member-roster-owner-discord-id', { memberId, discordId, accountLabel:String(allowed.label || '') });
+      }, 'link-member-roster-owner-discord-id', { memberId, discordId, accountLabel:String(allowed.label || '') }, context.request);
       return jsonResponse({ ok:true, action, changed:result.changed, memberId, discordId });
     }
 

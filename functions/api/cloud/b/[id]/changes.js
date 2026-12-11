@@ -2,7 +2,7 @@ import { jsonResponse, resolveRecordId } from '../../../../_utils/auth.js';
 import { getCharacterStorageState, getCharacterActivityTrackingStartedAt } from '../../../../_utils/character-storage.js';
 
 const MAIN_ID = 'pantheon-main';
-const PAGE_LIMIT = 10000;
+const PAGE_LIMIT = 300; // Bound one invocation to at most 900 returned rows across the three feeds.
 const finiteCursor = value => {
   const n = Number(value);
   return Number.isSafeInteger(n) && n >= 0 ? n : 0;
@@ -78,7 +78,7 @@ export async function onRequestGet(context) {
 
     const [cellResult, timingResult, activityResult] = await Promise.all([
       env.PANTHEON_DB.prepare(`
-        SELECT o.character_name, c.task_key, c.task_name, c.state, c.note, c.updated_at, c.device_id,
+        SELECT ch.revision AS change_revision, o.character_name, c.task_key, c.task_name, c.state, c.note, c.updated_at, c.device_id,
                t.task_name AS definition_name
         FROM tracker_storage_changes ch
         JOIN character_task_cells c ON c.character_key = ch.character_key AND c.task_key = ch.task_key
@@ -89,7 +89,7 @@ export async function onRequestGet(context) {
         LIMIT ?
       `).bind(sinceRevision, highWater, PAGE_LIMIT + 1).all(),
       env.PANTHEON_DB.prepare(`
-        SELECT o.character_name, t.week_key, t.task_key, t.task_name, t.state, t.at, t.owner_key,
+        SELECT ch.revision AS change_revision, o.character_name, t.week_key, t.task_key, t.task_name, t.state, t.at, t.owner_key,
                d.task_name AS definition_name
         FROM tracker_storage_changes ch
         JOIN character_completion_timing t ON t.character_key = ch.character_key AND t.task_key = ch.task_key AND t.week_key = ch.week_key
@@ -101,7 +101,7 @@ export async function onRequestGet(context) {
         LIMIT ?
       `).bind(sinceRevision, highWater, cutoff, clearedAt, PAGE_LIMIT + 1).all(),
       activityTrackingStartedAt ? env.PANTHEON_DB.prepare(`
-        SELECT o.character_name, e.week_key, e.task_key, e.task_name, e.at, e.owner_key,
+        SELECT ch.revision AS change_revision, o.character_name, e.week_key, e.task_key, e.task_name, e.at, e.owner_key,
                d.task_name AS definition_name
         FROM tracker_storage_changes ch
         JOIN character_activity_events e ON e.character_key = ch.character_key AND e.task_key = ch.task_key AND e.week_key = ch.week_key
@@ -117,11 +117,40 @@ export async function onRequestGet(context) {
     const cellRows = cellResult.results || [];
     const timingRows = timingResult.results || [];
     const activityRows = activityResult.results || [];
-    if (cellRows.length > PAGE_LIMIT || timingRows.length > PAGE_LIMIT || activityRows.length > PAGE_LIMIT) {
-      return respondShared({ fullSnapshotRequired:true, metadata:{ characterStorageRevision:highWater } });
+    const cellHasMore = cellRows.length > PAGE_LIMIT;
+    const timingHasMore = timingRows.length > PAGE_LIMIT;
+    const activityHasMore = activityRows.length > PAGE_LIMIT;
+    const nextBoundaries = [];
+    let unpageableRevision = false;
+    for (const [rows, hasMore] of [[cellRows, cellHasMore], [timingRows, timingHasMore], [activityRows, activityHasMore]]) {
+      if (!hasMore) continue;
+      const lastIncludedRevision = Number(rows[PAGE_LIMIT - 1]?.change_revision);
+      const firstOverflowRevision = Number(rows[PAGE_LIMIT]?.change_revision);
+      if (!Number.isSafeInteger(lastIncludedRevision) || !Number.isSafeInteger(firstOverflowRevision) || firstOverflowRevision < lastIncludedRevision) {
+        unpageableRevision = true;
+        break;
+      }
+      // If the sentinel is from a later revision, every row at the last included
+      // revision has been returned and the cursor can safely advance through it.
+      // If the sentinel shares that revision, a revision-only cursor cannot split
+      // this group; fail closed rather than repeatedly replaying the same page.
+      if (firstOverflowRevision === lastIncludedRevision) {
+        unpageableRevision = true;
+        break;
+      }
+      nextBoundaries.push(lastIncludedRevision);
     }
+    const nextRevision = nextBoundaries.length
+      ? Math.max(sinceRevision, Math.min(...nextBoundaries))
+      : highWater;
+    if (unpageableRevision || (nextBoundaries.length && (!Number.isFinite(nextRevision) || nextRevision <= sinceRevision))) {
+      return jsonResponse({ code:'DELTA_PAGE_BOUNDARY_TOO_LARGE', retryable:true, message:'A single storage revision exceeds the safe incremental page size. The local Tracker remains available while synchronization retries.' },503);
+    }
+    const boundedCellRows = cellRows.slice(0, PAGE_LIMIT);
+    const boundedTimingRows = timingRows.slice(0, PAGE_LIMIT);
+    const boundedActivityRows = activityRows.slice(0, PAGE_LIMIT);
 
-    const cells = cellRows.map(row => ({
+    const cells = boundedCellRows.map(row => ({
       characterName:String(row.character_name || '').trim(),
       taskName:String(row.task_name || row.definition_name || row.task_key || '').trim(),
       state:String(row.state || 'open'),
@@ -130,7 +159,7 @@ export async function onRequestGet(context) {
       deviceId:String(row.device_id || '')
     })).filter(row => row.characterName && row.taskName);
 
-    const timing = timingRows.map(row => ({
+    const timing = boundedTimingRows.map(row => ({
       characterName:String(row.character_name || '').trim(),
       weekKey:String(row.week_key || ''),
       taskName:String(row.task_name || row.definition_name || row.task_key || '').trim(),
@@ -138,7 +167,7 @@ export async function onRequestGet(context) {
       at:Number(row.at) || 0,
       ownerKey:String(row.owner_key || '')
     })).filter(row => row.characterName && row.weekKey && row.taskName && row.at >= cutoff && row.at >= clearedAt);
-    const activityEvents = activityRows.map(row => ({
+    const activityEvents = boundedActivityRows.map(row => ({
       characterName:String(row.character_name || '').trim(),
       weekKey:String(row.week_key || ''),
       taskName:String(row.task_name || row.definition_name || row.task_key || '').trim(),
@@ -147,7 +176,7 @@ export async function onRequestGet(context) {
     })).filter(row => row.characterName && row.weekKey && row.taskName && row.at >= cutoff && row.at >= clearedAt);
 
     return respondShared({
-      metadata:{ characterStorageRevision:highWater, characterStorageUpdatedAt:Number(state?.updated_at) || 0, activityTrackingStartedAt, sinceRevision },
+      metadata:{ characterStorageRevision:nextRevision, serverHighWaterRevision:highWater, characterStorageUpdatedAt:Number(state?.updated_at) || 0, activityTrackingStartedAt, sinceRevision, boundedBatchSize:PAGE_LIMIT, hasMore:nextRevision < highWater || cellHasMore || timingHasMore || activityHasMore },
       cells,
       timing,
       activityEvents

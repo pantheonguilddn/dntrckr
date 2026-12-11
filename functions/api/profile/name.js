@@ -2,6 +2,7 @@ import { jsonResponse } from '../../_utils/auth.js';
 import { decodePantheonCompactRecord, encodePantheonCompactRecord } from '../../_utils/compact.js';
 import { resolveDiscordOwnerMember } from '../../_utils/registration-guard.js';
 import { getCharacterStorageState, isCharacterStorageMigrationBusy, syncCharacterIndexes, bumpCharacterStorageRevision } from '../../_utils/character-storage.js';
+import { invalidateCommunityDirectoryCache } from '../../_utils/community.js';
 
 const MAIN_ID = 'pantheon-main';
 const cleanNameKey = value => String(value || '').normalize('NFKC').trim().toLocaleLowerCase();
@@ -112,6 +113,7 @@ export async function onRequestPut(context) {
         WHERE id = ? AND record_json = ?
       `).bind(packed, now, MAIN_ID, String(row.record_json)).run();
       if (Number(saved?.meta?.changes) !== 1) continue;
+      await invalidateCommunityDirectoryCache(context.request);
 
       let indexWarning = '';
       try {

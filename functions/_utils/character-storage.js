@@ -350,9 +350,11 @@ export async function syncCharacterIndexes(env, record, now = Date.now(), force 
   return { characterCount: characters.length, taskCount: tasks.length, duplicateCharacters, unlinkedCharacters };
 }
 
-export async function hydrateCharacterProgress(env, record) {
-  let state;
-  try { state = await getCharacterStorageState(env); } catch (_) { return record; }
+export async function hydrateCharacterProgress(env, record, preloaded = {}) {
+  let state = preloaded?.storageState || null;
+  if (!state) {
+    try { state = await getCharacterStorageState(env); } catch (_) { return record; }
+  }
   if (Number(state?.migration_complete) !== 1) return record;
   Object.defineProperty(record, '__pantheonCharacterStorageUpdatedAt', {
     value: Number(state?.updated_at) || 0, configurable: true, enumerable: false
@@ -361,8 +363,12 @@ export async function hydrateCharacterProgress(env, record) {
   const cutoff = Date.now() - 42 * 24 * 60 * 60 * 1000;
   const clearedAt = Math.max(Number(record?.settings?.analyticsHistoryClearedAt) || 0, Number(state?.analytics_history_cleared_at) || 0);
   let activityTrackingStartedAt = 0;
-  try { activityTrackingStartedAt = await getCharacterActivityTrackingStartedAt(env); }
-  catch (_) { /* Activity history is optional to the core Tracker snapshot. */ }
+  if (Object.prototype.hasOwnProperty.call(preloaded || {}, 'activityTrackingStartedAt')) {
+    activityTrackingStartedAt = Number(preloaded.activityTrackingStartedAt) || 0;
+  } else {
+    try { activityTrackingStartedAt = await getCharacterActivityTrackingStartedAt(env); }
+    catch (_) { /* Activity history is optional to the core Tracker snapshot. */ }
+  }
 
   const progressSnapshot = await loadHydratedCharacterProgressRows(env.PANTHEON_DB, {
     cutoff,

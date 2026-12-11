@@ -1,4 +1,5 @@
 import { jsonResponse, requireAdmin } from '../../_utils/auth.js';
+import { invalidatePresenceCache } from '../../_utils/community.js';
 
 export async function onRequestGet(context) {
   const denied = await requireAdmin(context);
@@ -33,6 +34,7 @@ export async function onRequestPost(context) {
   }
   await context.env.PANTHEON_DB.prepare('INSERT INTO audit_events (actor_discord_id, action, target_discord_id, created_at, details_json) VALUES (?, ?, ?, ?, ?)')
     .bind(context.data.session.discordId, 'allowlist-add-or-enable', discordId, Date.now(), JSON.stringify({ label })).run();
+  await invalidatePresenceCache(context.request);
   return jsonResponse({ ok: true, discordId });
 }
 
@@ -53,5 +55,6 @@ export async function onRequestDelete(context) {
   await context.env.PANTHEON_DB.prepare('DELETE FROM sessions WHERE discord_id = ?').bind(discordId).run();
   await context.env.PANTHEON_DB.prepare('INSERT INTO audit_events (actor_discord_id, action, target_discord_id, created_at) VALUES (?, ?, ?, ?)')
     .bind(context.data.session.discordId, 'allowlist-disable', discordId, Date.now()).run();
+  await invalidatePresenceCache(context.request);
   return jsonResponse({ ok: true, discordId });
 }

@@ -19,25 +19,17 @@ async function getMain(env) {
 }
 
 async function getStatus(env) {
+  // The browser startup path only needs readiness and the current cursor. Full COUNT(*)
+  // scans of every character table added CPU to every administrator login and did not
+  // influence any migration or editing decision.
   const state = await getCharacterStorageState(env);
-  const counts = await env.PANTHEON_DB.prepare(`
-    SELECT
-      (SELECT COUNT(*) FROM character_owners WHERE active = 1) AS character_count,
-      (SELECT COUNT(*) FROM character_task_cells) AS cell_count,
-      (SELECT COUNT(*) FROM character_completion_timing) AS timing_count,
-      (SELECT COUNT(*) FROM character_owners WHERE active = 1 AND owner_discord_id = '') AS unlinked_count
-  `).first();
   return {
     migrationComplete: Number(state?.migration_complete) === 1,
     migrationInProgress: Number(state?.migration_in_progress) === 1 && Number(state?.migration_lock_until) > Date.now(),
     schemaVersion: Number(state?.schema_version) || 1,
     revision: Number(state?.revision) || 0,
     updatedAt: Number(state?.updated_at) || 0,
-    migrationAt: Number(state?.migration_at) || 0,
-    characterCount: Number(counts?.character_count) || 0,
-    cellCount: Number(counts?.cell_count) || 0,
-    timingCount: Number(counts?.timing_count) || 0,
-    unlinkedCharacterCount: Number(counts?.unlinked_count) || 0
+    migrationAt: Number(state?.migration_at) || 0
   };
 }
 
@@ -263,7 +255,18 @@ async function performCharacterStorageMigration(context) {
     migrationCompleted = true;
 
     const finalStatus = await getStatus(env);
-    return jsonResponse({ ok:true, migratedNow:true, ...finalStatus, orphanCharacters:[...orphanNames.values()], unlinkedCharacters:indexStats.unlinkedCharacters, bootstrapOwnerRepaired });
+    return jsonResponse({
+      ok:true,
+      migratedNow:true,
+      ...finalStatus,
+      characterCount:indexStats.characterCount,
+      cellCount:migratedCells.size,
+      timingCount:migratedTiming.size,
+      unlinkedCharacterCount:indexStats.unlinkedCharacters.length,
+      orphanCharacters:[...orphanNames.values()],
+      unlinkedCharacters:indexStats.unlinkedCharacters,
+      bootstrapOwnerRepaired
+    });
   } catch (error) {
     return jsonResponse({ error:`Character storage migration did not complete. No legacy data was deleted. ${String(error?.message || error).slice(0, 300)}` }, 500);
   } finally {

@@ -7,11 +7,10 @@ import vm from 'node:vm';
 const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, '../../..');
 const html = readFileSync(resolve(root, 'index.html'), 'utf8');
-const activityStart = html.indexOf('        function getGuildMemberLocalActivity(profile) {');
-const previewStart = html.indexOf('        function getGuildTrackerPreviewMember(');
-const end = html.indexOf('        async function loadGuildMemberExtras(profile) {', previewStart);
-assert.ok(activityStart >= 0 && previewStart > activityStart && end > previewStart, 'member tracker preview helpers are present');
-const source = html.slice(activityStart, html.indexOf('        function renderGuildSocialProfile(profile) {', activityStart)) + html.slice(previewStart, end);
+const start = html.indexOf('        function getGuildTrackerPreviewMember(');
+const end = html.indexOf('        async function loadGuildMemberExtras(profile) {', start);
+assert.ok(start >= 0 && end > start, 'member tracker preview helpers are present');
+const source = html.slice(start, end);
 
 const member = {
   id: 'member-42', name: 'Mysteln Owner', note:'SENSITIVE_MEMBER_NOTE',
@@ -30,12 +29,12 @@ const cellStates = {
   Diabolina: { 'BDN HC': 'done', 'DDN HC': 'done', 'Bounty Slot 1': 'marked' }
 };
 const elements = {
-  'guild-social-profile-content': { innerHTML: '', querySelectorAll: () => [] },
+  'guild-social-profile-content': { innerHTML: '' },
   'guild-social-title': { textContent: '' },
   'guild-social-subtitle': { textContent: '', hidden: false }
 };
 const context = {
-  document: { getElementById: id => elements[id] || null, querySelector: () => null },
+  document: { getElementById: id => elements[id] || null },
   guildSocialActiveProfile: profile,
   guildSocialView: 'profile',
   guildTrackerPreviewMode: false,
@@ -76,24 +75,20 @@ vm.runInContext(source, context);
 context.renderGuildTrackerPreview(profile);
 const rendered = elements['guild-social-profile-content'].innerHTML;
 
-assert.match(rendered, /READ-ONLY MEMBER REPORT/);
+assert.match(rendered, /READ-ONLY TRACKER PREVIEW|MEMBER TRACKER/);
 assert.match(rendered, /Mysteln/);
 assert.match(rendered, /Diabolina/);
 assert.match(rendered, /75%/);
-assert.match(rendered, /weekly report/);
-assert.match(rendered, /Show task breakdown/);
-assert.match(rendered, /data-report-character/);
-assert.match(rendered, /pt-report-task-list/);
-assert.doesNotMatch(rendered, /<div class=\"pt-report-task\">/, 'task status rows are deferred until a character breakdown is expanded');
-assert.doesNotMatch(rendered, /Bounty Hidden Task/);
-assert.match(rendered, /75%/);
+assert.match(rendered, /Recent weekly history/);
+assert.match(rendered, /Complete/);
+assert.match(rendered, /Open/);
 assert.doesNotMatch(rendered, /Bounty Board|Bounty Slot 1|Bounty Hidden Task/,
   'bounty task names and slots are not rendered in the preview');
 assert.doesNotMatch(rendered, /SENSITIVE_MEMBER_NOTE|SENSITIVE_TASK_NOTE/,
   'member notes and per-task notes are not rendered');
 assert.doesNotMatch(rendered, /discord-42|member-42/,
   'account/member identifiers are not rendered in the preview');
-assert.doesNotMatch(rendered, /<input|<textarea|type="checkbox"|setCellState|setCellNote|SENSITIVE/, 
+assert.doesNotMatch(rendered, /<input|<textarea|type="checkbox"|setCellState|setCellNote/,
   'the preview has no edit controls or progress mutation calls');
 assert.equal(context.guildTrackerPreviewMode, true);
 assert.equal(context.guildSocialView, 'tracker-preview');

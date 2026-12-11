@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <script src="./pantheon-intelligence.js"></script>
-    <title>Pantheon Tools v1.7.0-r02</title>
+    <title>Pantheon Tools v1.7.0-r01</title>
     <style>
         body {
             font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
@@ -1678,37 +1678,6 @@
         .topbar-player { gap:6px !important; }
         @media(max-width:900px) { .topbar-player { gap:6px !important; } }
 
-
-
-
-#guild-social-modal .guild-social-modal-card.is-tracker-report{width:min(1240px,calc(100vw - 24px))!important;max-width:1240px!important;max-height:calc(100dvh - 24px)!important;padding:clamp(16px,2vw,24px)!important}
-#guild-social-modal .guild-social-modal-card.is-tracker-report #guild-social-profile-panel{overflow:auto;min-height:0}
-.pt-member-tracker-report{display:grid;gap:14px;min-width:0}
-.pt-report-head{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:14px 16px;border:1px solid var(--pt-border);border-radius:14px;background:var(--pt-surface-soft)}
-.pt-report-head h4{margin:2px 0 4px;font-size:1.2rem;color:var(--pt-text)}
-.pt-report-head p{margin:0;color:var(--pt-muted);font-size:.72rem}
-.pt-report-overview{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
-.pt-report-kpi{padding:14px;border:1px solid var(--pt-border);border-radius:12px;background:var(--pt-surface-soft);display:grid;gap:5px}
-.pt-report-kpi strong{font-size:1.45rem;color:var(--pt-text);font-variant-numeric:tabular-nums}
-.pt-report-kpi span{font-size:.68rem;color:var(--pt-muted)}
-.pt-report-focus{padding:13px 15px;border:1px solid var(--pt-border);border-radius:12px;background:var(--pt-surface)}
-.pt-report-focus strong{display:block;margin-bottom:4px;color:var(--pt-text)}
-.pt-report-focus p{margin:0;color:var(--pt-muted);font-size:.76rem;line-height:1.5}
-.pt-report-characters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
-.pt-report-character{min-width:0;padding:12px;border:1px solid var(--pt-border);border-radius:12px;background:var(--pt-surface)}
-.pt-report-character-head{display:flex;justify-content:space-between;gap:10px;align-items:center}
-.pt-report-character-head strong{font-size:.83rem;color:var(--pt-text);overflow-wrap:anywhere}
-.pt-report-character-head b{font-size:1rem;color:var(--pt-text);white-space:nowrap}
-.pt-report-character small{color:var(--pt-muted);font-size:.65rem}
-.pt-report-character .pt-preview-meter{margin:8px 0 5px}
-.pt-report-character details{margin-top:9px;border-top:1px solid var(--pt-border);padding-top:8px}
-.pt-report-character summary{cursor:pointer;color:var(--pt-muted);font-size:.68rem;font-weight:700}
-.pt-report-task-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px 12px;margin-top:8px}
-.pt-report-task{display:flex;justify-content:space-between;gap:8px;padding:5px 0;border-bottom:1px solid color-mix(in srgb,var(--pt-border) 60%,transparent);font-size:.64rem}
-.pt-report-task span:first-child{min-width:0;overflow-wrap:anywhere;color:var(--pt-text)}
-.pt-report-task b{white-space:nowrap;color:var(--pt-muted)}
-.pt-report-foot{color:var(--pt-muted);font-size:.62rem;line-height:1.45}
-@media(max-width:700px){.pt-report-overview{grid-template-columns:repeat(2,minmax(0,1fr))}.pt-report-overview .pt-report-kpi:last-child{grid-column:1/-1}.pt-report-characters{grid-template-columns:1fr}.pt-report-task-list{grid-template-columns:1fr}.pt-report-head{align-items:flex-start;flex-direction:column}.pt-report-head button{width:100%}}
 </style>
     <script>
     try { document.documentElement.setAttribute('data-pantheon-theme', localStorage.getItem('pantheon-theme-choice-v1') || 'dark'); }
@@ -1755,8 +1724,6 @@
 .profile-confirm-warning{color:var(--pt-warning,#9b5727)}
 #profile-confirm-submit[hidden],#profile-confirm-register[hidden],#profile-confirm-warning[hidden]{display:none!important}
 @media(max-width:680px){.profile-confirm-character{grid-template-columns:minmax(0,1fr);align-items:stretch}.profile-confirm-character-controls{justify-content:space-between}.profile-confirm-job-select{width:100%;min-width:0}.profile-confirm-actions .btn{flex:1 1 100%}}
-
-
 
 </style>
 
@@ -1826,8 +1793,6 @@
 :root[data-pantheon-theme] #revision-detail-modal #revision-detail-content [style*="border:1px solid #414555"] {
   border-color: var(--pt-border) !important;
 }
-
-
 </style>
 
 
@@ -1859,8 +1824,6 @@
   .activity-insight-action { display:inline-flex; margin-top:8px; padding:7px 10px; align-items:center; justify-content:center; border:1px solid var(--pt-border); border-radius:8px; background:var(--pt-surface-soft); color:var(--pt-text); font-size:.62rem; font-weight:850; cursor:pointer; }
   body.pantheon-member-session #menu-toggle[hidden], body.pantheon-member-session #tool-drawer[hidden], body.pantheon-member-session #drawer-scrim[hidden] { display:none !important; }
   @media(max-width:640px) { .activity-insights-summary { grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px; } .activity-insight-stat { padding:9px 8px; } .activity-insight-stat strong { font-size:1.02rem; } .activity-insight-stat small { font-size:.5rem; letter-spacing:.02em; } }
-
-
 </style>
 
 
@@ -1927,8 +1890,6 @@
     .overview-mini-widget { min-width:0; }
     .overview-mini-widget small { display:none; }
   }
-
-
 </style>
 
 
@@ -2006,8 +1967,6 @@
 .admin-view-as-field { display:grid; gap:6px; color:var(--pt-muted); font-weight:800; }
 body.admin-view-as-active .admin-preview-disable { pointer-events:none !important; opacity:.55 !important; }
 @media(max-width:700px) { .weekly-plan-grid,.rate-up-editor-grid,.admin-view-as-fields { grid-template-columns:1fr; } .weekly-plan-card { padding:12px; } }
-
-
 </style>
 
 
@@ -2096,8 +2055,6 @@ body.developer-mode-active .app-page :where(h1,h2,h3,h4,p,strong,small,span,div,
 body.developer-mode-active .app-page button:hover { outline-offset:2px; }
 #drawer-developer-mode[aria-pressed="true"] { border-color:var(--pt-accent); background:var(--pt-hover); }
 @media(max-width:640px) { .developer-mode-banner { left:8px; right:8px; bottom:8px; max-width:none; flex-wrap:wrap; } }
-
-
 </style>
 
 
@@ -2308,8 +2265,6 @@ body.developer-mode-active .app-page button:hover { outline-offset:2px; }
 .focus-model-summary { color:var(--pt-text); font-size:.61rem; font-weight:800; line-height:1.45; }
 .focus-model-summary span { color:var(--pt-muted); font-weight:600; }
 @media(max-width:560px) { .focus-character-chips { grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); } }
-
-
 </style>
 
 <style id="pantheon-v168-r4-contrast-and-presence">
@@ -2479,8 +2434,6 @@ body.developer-mode-active .app-page button:hover { outline-offset:2px; }
 .focus-model-explainer,.focus-review-note,.focus-summary-line,.focus-model-summary,.focus-character-chip-role,.focus-character-chip-trend { color:var(--pt-muted) !important; opacity:1 !important; }
 .focus-review-note { padding:8px 10px; border-left:3px solid var(--pt-accent); border-radius:6px; background:var(--pt-surface-soft); color:var(--pt-text) !important; line-height:1.5 !important; }
 .focus-character-chip-role { background:var(--pt-surface-soft); border-radius:5px; padding:2px 4px; color:var(--pt-text) !important; }
-
-
 </style>
 
 
@@ -2541,8 +2494,6 @@ body.developer-mode-active .app-page button:hover { outline-offset:2px; }
 :root[data-pantheon-theme="eye-comfort"] .salary-receipt .receipt-positive { color:#245b37 !important; -webkit-text-fill-color:#245b37 !important; }
 
 /* Preserve the original typographic scale; these are foreground/background corrections only. */
-
-
 </style>
 
 
@@ -2604,8 +2555,6 @@ body.developer-mode-active .app-page button:hover { outline-offset:2px; }
 .rate-up-editor-card input[type="datetime-local"], .rate-up-editor-card select { font-size:.68rem !important; min-height:32px !important; padding:5px 6px !important; }
 @media (max-width:1000px) { .rate-up-editor-grid { grid-template-columns:repeat(2,minmax(0,1fr)) !important; } }
 @media (max-width:700px) { .rate-up-editor-grid { grid-template-columns:1fr !important; } }
-
-
 </style>
 
 
@@ -2645,8 +2594,6 @@ body.developer-mode-active .app-page button:hover { outline-offset:2px; }
 .focus-model-explainer { color:var(--pt-muted) !important; }
 .focus-model-summary { display:flex; flex-wrap:wrap; gap:3px 8px; }
 .focus-review-note { overflow-wrap:anywhere; }
-
-
 </style>
 
 
@@ -2718,8 +2665,6 @@ body.developer-mode-active .app-page button:hover { outline-offset:2px; }
   .controls { box-sizing:border-box !important; width:100% !important; max-width:100% !important; }
   #online-presence-pane { box-sizing:border-box !important; width:100% !important; max-width:920px !important; }
 }
-
-
 </style>
 
 
@@ -2741,8 +2686,6 @@ body.developer-mode-active .app-page button:hover { outline-offset:2px; }
   .overview-bottom-grid { gap:12px !important; }
   .overview-panel { padding:13px !important; }
 }
-
-
 </style>
 
 
@@ -2752,8 +2695,6 @@ body.developer-mode-active .app-page button:hover { outline-offset:2px; }
   color: var(--pt-text) !important;
   -webkit-text-fill-color: var(--pt-text) !important;
 }
-
-
 </style>
 <style id="pantheon-r14-activity-value-recommendations">
 .analytics-personalization-note{grid-column:1/-1;box-sizing:border-box;border:1px solid var(--pt-border,#444);border-radius:8px;background:var(--pt-surface-soft,#30303b);color:var(--pt-muted,#b7bdcc);padding:8px 10px;font-size:.69rem;line-height:1.5;}
@@ -2765,8 +2706,6 @@ body.developer-mode-active .app-page button:hover { outline-offset:2px; }
 .analytics-activity-value-note li{padding-left:1px;}
 .analytics-recommendation-explanation .analytics-explanation-body p{overflow-wrap:anywhere;}
 .analytics-score-details{font-size:.67rem;line-height:1.45;}
-
-
 </style>
 
 <style id="pantheon-r15-explainable-activity-insights">
@@ -2784,8 +2723,6 @@ body.developer-mode-active .app-page button:hover { outline-offset:2px; }
 .analytics-evidence-level[data-confidence="Low"]{border-style:dotted;}
 .analytics-recommendation-scoring{overflow-wrap:anywhere;}
 @media(max-width:520px){.analytics-recommendation-explanation>summary{padding:7px 8px}.analytics-recommendation-explanation .analytics-explanation-body{padding:0 8px 8px}}
-
-
 </style>
 
 
@@ -2810,8 +2747,6 @@ body.developer-mode-active .app-page button:hover { outline-offset:2px; }
 .activity-insight-copy p{line-height:1.5!important;}
 .activity-insight-meta{line-height:1.35!important;}
 @media(max-width:520px){.analytics-recommendation-rank{min-width:26px;padding:4px;font-size:.69rem}.analytics-recommendation-plain-reason{font-size:.7rem}.analytics-recommendation-explanation>summary{align-items:flex-start;flex-wrap:wrap}}
-
-
 </style>
 
 
@@ -2825,8 +2760,6 @@ body.developer-mode-active .app-page button:hover { outline-offset:2px; }
 .deadline-strategy-banner[data-phase="final-push"],.deadline-strategy-banner[data-phase="last-call"],.deadline-strategy-banner[data-phase="reset-imminent"]{border-color:#c65343;border-left-color:#c65343;background:color-mix(in srgb,var(--pt-surface-raised) 91%,#d95f4d 9%)}
 .deadline-strategy-banner[data-phase="final-push"] .deadline-strategy-top strong,.deadline-strategy-banner[data-phase="last-call"] .deadline-strategy-top strong,.deadline-strategy-banner[data-phase="reset-imminent"] .deadline-strategy-top strong{color:var(--pt-text)}
 @media(max-width:640px){.deadline-strategy-banner{padding:10px}.deadline-strategy-banner p{font-size:.68rem}}
-
-
 </style>
 
 <style id="pantheon-r36-weekly-recap">
@@ -2837,8 +2770,6 @@ body.developer-mode-active .app-page button:hover { outline-offset:2px; }
 .tracker-live-sync-note[data-state="error"]:before{background:#c65343}
 .tracker-live-sync-note[data-state="pending"]:before{background:#c28b35}
 @media(max-width:640px){.tracker-live-sync-note{margin-left:0;white-space:normal}}
-
-
 </style>
 
 
@@ -2853,8 +2784,6 @@ body.developer-mode-active .app-page button:hover { outline-offset:2px; }
 .weekly-report-chart{display:grid;gap:7px;margin:9px 0 10px}.weekly-report-chart-row{display:grid;grid-template-columns:minmax(92px,150px) minmax(90px,1fr) 42px;gap:9px;align-items:center}.weekly-report-chart-name{font-size:.66rem;font-weight:800;color:var(--pt-text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.weekly-report-bar{height:12px;display:flex;overflow:hidden;border-radius:999px;background:var(--pt-border);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--pt-border) 70%,transparent)}.weekly-report-bar-done{height:100%;background:#4b9b72}.weekly-report-bar-missed{height:100%;background:#c96a60}.weekly-report-chart-value{text-align:right;font-size:.68rem;font-weight:900;color:var(--pt-accent);font-variant-numeric:tabular-nums}.weekly-report-legend{display:flex;gap:12px;flex-wrap:wrap;color:var(--pt-muted);font-size:.62rem;margin:2px 0 12px}.weekly-report-legend span:before{content:"";display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:5px;background:#4b9b72}.weekly-report-legend span+span:before{background:#c96a60}.weekly-report-character-chart{margin:8px 0 5px}.weekly-report-character-chart .weekly-report-bar{height:9px}@media(max-width:520px){.weekly-report-chart-row{grid-template-columns:82px minmax(70px,1fr) 36px;gap:6px}.weekly-report-chart-name{font-size:.6rem}}
 .weekly-report-empty{padding:11px;border:1px dashed var(--pt-border);border-radius:9px;color:var(--pt-muted);font-size:.7rem;line-height:1.55}.weekly-report-foot{margin:10px 0 0;color:var(--pt-muted);font-size:.62rem;line-height:1.5}
 @media(max-width:700px){.weekly-report-characters{grid-template-columns:1fr}.weekly-report-card{padding:12px}}
-
-
 </style>
 
 
@@ -2919,8 +2848,6 @@ body.developer-mode-active .app-page button:hover { outline-offset:2px; }
 @media(max-width:980px){.bounty-share-row{grid-template-columns:repeat(2,minmax(0,1fr))}.bounty-share-dungeon{grid-column:1/-1}}
 @media(max-width:700px){.weekly-report-modal .weekly-report-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.weekly-report-modal .weekly-report-chart-row{grid-template-columns:90px minmax(70px,1fr) 40px;gap:7px}.bounty-share-preview{padding:8px}.bounty-share-receipt{padding:14px}.bounty-share-preview-item{grid-template-columns:minmax(80px,1fr) minmax(100px,1.3fr) 32px;gap:6px}.bounty-share-row{grid-template-columns:1fr 1fr;gap:8px}}
 @media(max-width:480px){.weekly-report-modal{padding:15px}.bounty-share-modal{padding:13px}.bounty-share-row{grid-template-columns:1fr}.bounty-share-dungeon{grid-column:auto}}
-
-
 </style>
 
 <style id="pantheon-r46-topbar-alignment">
@@ -2942,8 +2869,6 @@ body.developer-mode-active .app-page button:hover { outline-offset:2px; }
 @media (max-width:760px) {
   .controls .roster-filter-top { width:auto !important; min-width:0 !important; max-width:none !important; flex:1 1 130px !important; }
 }
-
-
 </style>
 
 
@@ -3026,8 +2951,6 @@ body.developer-mode-active .app-page button:hover { outline-offset:2px; }
     justify-content:flex-start !important;
   }
 }
-
-
 </style>
 
 <style id="pantheon-r54-admin-tools-visibility">
@@ -3036,8 +2959,6 @@ body.developer-mode-active .app-page button:hover { outline-offset:2px; }
 #menu-toggle[hidden],
 #tool-drawer[hidden],
 #drawer-scrim[hidden] { display:none !important; }
-
-
 </style>
 
 
@@ -3054,8 +2975,6 @@ body.developer-mode-active .app-page button:hover { outline-offset:2px; }
 :root[data-pantheon-theme] .dungeon-details-panel{background:var(--surface2);border-color:var(--border)}
 :root[data-pantheon-theme] .dungeon-details-grid label{color:var(--text)}
 :root[data-pantheon-theme] .dungeon-details-grid input,:root[data-pantheon-theme] .dungeon-details-grid select,:root[data-pantheon-theme] .dungeon-details-grid textarea{background:var(--surface);color:var(--text);border-color:var(--border)}
-
-
 </style>
 <style id="pantheon-r59-unified-dungeon-details">
 /* Discord-style guild member rail: full-height on desktop, in-flow on smaller screens. */
@@ -3138,8 +3057,6 @@ body.developer-mode-active .app-page button:hover { outline-offset:2px; }
 }
 #dn-tracker { table-layout:fixed !important; }
 #tracker-table-wrap { width:100% !important; max-width:100% !important; overflow-x:auto !important; }
-
-
 </style>
 
 
@@ -3234,8 +3151,6 @@ body.developer-mode-active .app-page button:hover { outline-offset:2px; }
   .guild-social-avatar { width:60px; height:60px; flex-basis:60px; border-radius:18px; }
   .guild-inbox-open span { display:none; }
 }
-
-
 </style>
 
 
@@ -3246,8 +3161,6 @@ body.developer-mode-active .app-page button:hover { outline-offset:2px; }
   #online-presence-pane.is-collapsed .online-presence-head > div.online-presence-head-actions { display:flex !important; align-items:center !important; justify-content:center !important; }
   #online-presence-pane.is-collapsed .guild-inbox-open { display:none !important; }
 }
-
-
 </style>
 
 
@@ -3519,8 +3432,6 @@ body.developer-mode-active .app-page button:hover { outline-offset:2px; }
 .guild-social-activity-card { align-self:stretch; }
 .guild-social-activity-item { padding:2px 0; }
 .guild-social-info-card,.guild-social-profile-hero,.guild-social-profile-grid,.guild-social-profile-lower-grid { min-width:0; }
-
-
 </style>
 
 <style id="pantheon-r64-presence-status">
@@ -3529,8 +3440,6 @@ body.developer-mode-active .app-page button:hover { outline-offset:2px; }
 .online-presence-error span { color:var(--pt-muted); font-size:.62rem; line-height:1.5; }
 .online-presence-retry { border:1px solid var(--pt-border); border-radius:7px; padding:6px 10px; background:var(--pt-surface-soft); color:var(--pt-text); font:inherit; font-size:.63rem; cursor:pointer; }
 .online-presence-retry:hover { border-color:var(--pt-accent); }
-
-
 </style>
 
 <style id="pantheon-r65-weekly-profile-insights">
@@ -3549,8 +3458,6 @@ body.developer-mode-active .app-page button:hover { outline-offset:2px; }
 .guild-social-next-focus-tasks { display:flex; flex-wrap:wrap; gap:6px; min-width:0; }
 .guild-social-next-focus-tasks span { max-width:100%; padding:5px 8px; border:1px solid var(--pt-border); border-radius:7px; background:var(--pt-surface-soft); color:var(--pt-text); font-size:.62rem; line-height:1.35; overflow-wrap:anywhere; }
 .guild-social-next-focus p,.guild-social-next-focus-complete { margin:0; color:var(--pt-muted); font-size:.59rem; line-height:1.45; overflow-wrap:anywhere; }
-
-
 </style>
 
 
@@ -3587,8 +3494,6 @@ body.developer-mode-active .app-page button:hover { outline-offset:2px; }
  .guild-social-banner-settings { align-items:flex-start; }
  .guild-social-banner-controls { width:100%; }
 }
-
-
 </style>
 
 
@@ -3600,8 +3505,6 @@ body.developer-mode-active .app-page button:hover { outline-offset:2px; }
 .registration-default-na small{font-size:.68rem;line-height:1.45;color:var(--pt-muted,#aaa)}
 #dn-tracker td.interactive-cell.default-na-cell{cursor:context-menu}
 #dn-tracker td.interactive-cell.default-na-cell.excluded::after{content:"N/A";font-size:.82rem;letter-spacing:.04em}
-
-
 </style>
 <style id="pantheon-r20-mockup-faithful-ui">
 /* R20 applies the approved standalone mockup's composition and visual language to the real app. */
@@ -3818,8 +3721,6 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
  .pantheon-r20-head-actions{margin-top:12px}
  .activity-insights-summary{grid-template-columns:minmax(0,1fr)}.pantheon-r20-user-copy{display:none}.pantheon-r20-user-chip{max-width:76px;padding-left:7px;gap:5px}
 }
-
-
 </style>
 
 <style id="pantheon-r27-themes-insights-and-history-protection">
@@ -3915,11 +3816,7 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
 #team-builder-page .team-builder-share-stage .team-share-static-select{display:flex;align-items:center;min-width:0;max-width:100%;white-space:normal;overflow-wrap:anywhere;line-height:1.35;}
 #team-builder-page .team-builder-share-stage .team-slot-grid{width:100%!important;}
 #team-builder-page .team-builder-share-stage .team-slot-card{min-width:0!important;}
-
-
 </style>
-
-
 
 </style>
 
@@ -3990,8 +3887,6 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
   .analytics-history-caption{margin-top:9px;color:var(--pt-muted);font-size:.68rem;line-height:1.5}
   @media(max-width:760px){#team-builder-page .builder-toolbar{align-items:stretch}#team-builder-page .builder-toolbar-left,#team-builder-page .builder-toolbar-right{width:100%}#team-builder-page .builder-toolbar-right{justify-content:flex-start}#team-builder-page .builder-format-card{flex-direction:column}#team-builder-page .format-quick-help{align-items:flex-start;flex:auto;text-align:left}#team-builder-page .team-slot-grid{grid-template-columns:minmax(0,1fr);padding:10px}#team-builder-page .team-slot-card{padding:12px}}
   @media(prefers-reduced-motion:reduce){#team-builder-page .team-builder-mode-tab{transition:none}}
-
-
 </style>
 
 <style id="pantheon-r29-team-builder-restoration">
@@ -4023,8 +3918,6 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
 :root[data-pantheon-theme] #role-config-modal .modal-actions .btn{color:var(--pt-text)!important}
 @media(max-width:1080px){#team-builder-page .team-slot-grid.is-eight-man,#team-builder-page .team-slot-grid.is-four-man{grid-template-columns:repeat(2,minmax(0,1fr))!important}}
 @media(max-width:620px){#team-builder-page .team-slot-grid.is-eight-man,#team-builder-page .team-slot-grid.is-four-man{grid-template-columns:minmax(0,1fr)!important}#team-builder-page .team-balance-grid{grid-template-columns:minmax(0,1fr)!important}}
-
-
 </style>
 
 
@@ -4139,8 +4032,6 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
     #overview-event-notice .guild-event-announcement-label { font-size:.49rem !important; }
     #overview-event-notice .guild-event-announcement-message { font-size:.59rem !important; }
   }
-
-
 </style>
 
 <style id="pantheon-r02-member-tracker-preview">
@@ -4210,8 +4101,6 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
   .pt-preview-stat:last-child { grid-column:1 / -1; }
   .pt-preview-archive-row { grid-template-columns:54px minmax(0,1fr) 38px; gap:7px; }
 }
-
-
 </style>
 
 </head>
@@ -4331,7 +4220,7 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
 
     <div class="developer-mode-banner" id="developer-mode-banner" hidden><strong>Developer Mode</strong><span>Click static text to edit · format and font sizes stay intact</span><button type="button" onclick="toggleDeveloperMode()">Turn off</button></div>
     <aside class="online-presence-pane" id="online-presence-pane" hidden aria-label="Guild event notice and member presence">
-        <div class="online-presence-head"><div class="online-presence-head-copy"><span class="online-presence-dot"></span><strong>Guild members</strong><span class="online-presence-count" id="online-presence-count">Checking…</span></div><div class="online-presence-head-actions"><button type="button" id="guild-forum-open" class="guild-forum-open" aria-label="Open Guild Forum" onclick="openGuildForum()"><span>Guild Forum</span></button><button type="button" id="online-presence-collapse" aria-expanded="true" aria-label="Collapse member list" onclick="toggleOnlinePresencePane()">−</button></div></div>
+        <div class="online-presence-head"><div class="online-presence-head-copy"><span class="online-presence-dot"></span><strong>Guild members</strong><span class="online-presence-count" id="online-presence-count">Checking…</span></div><div class="online-presence-head-actions"><button type="button" id="guild-forum-open" class="guild-forum-open" aria-label="Open Guild Forum" onclick="openGuildForum()"><span>Guild Forum</span></button><button type="button" id="online-presence-collapse" aria-label="Close online roster" title="Close online roster">×</button></div></div>
         <div class="online-presence-list" id="online-presence-list"><div class="online-presence-empty">Loading guild members…</div></div>
         <div class="online-presence-foot">Click a member to view their profile · status updates live</div>
     </aside>
@@ -5930,6 +5819,9 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
         let unsavedCloudChanges = false;
         let lastSeenRemoteMarker = '';
         let lastRemoteRefreshAttemptAt = 0;
+        let lastSuccessfulRemoteRefreshAt = 0;
+        let remoteRefreshFailureCount = 0;
+        let remoteRefreshRetryAfterAt = 0;
         let lastRemoteRevision = 0;
         let lastRemoteRecordRevision = 0;
         let lastCharacterStorageRevision = 0;
@@ -7485,7 +7377,7 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
         }
 
         async function fetchRemoteRecord(config = getCloudConfig()) {
-            const res = await fetchWithTimeout(`${JSONBIN_ROOT}/b/${encodeURIComponent(config.binId)}/latest`, { method: 'GET', headers: authHeaders(config), cache: 'no-store' }, 15000);
+            const res = await fetchWithTimeout(`${JSONBIN_ROOT}/b/${encodeURIComponent(config.binId)}/latest`, { method: 'GET', headers: authHeaders(config), cache: 'no-store' }, 12000);
             const p = await res.json().catch(() => ({}));
             if (!res.ok) throw new Error(p.message || `Read failed (${res.status})`);
             if (p.metadata) {
@@ -7498,7 +7390,7 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
 
         async function fetchRemoteChanges(sinceRevision, config = getCloudConfig()) {
             const params = new URLSearchParams({ sinceRevision:String(Math.max(0,Number(sinceRevision)||0)) });
-            const res = await fetchWithTimeout(`${JSONBIN_ROOT}/b/${encodeURIComponent(config.binId)}/changes?${params.toString()}`, { method:'GET', headers:authHeaders(config), cache:'no-store' }, 12000);
+            const res = await fetchWithTimeout(`${JSONBIN_ROOT}/b/${encodeURIComponent(config.binId)}/changes?${params.toString()}`, { method:'GET', headers:authHeaders(config), cache:'no-store' }, 9000);
             const payload = await res.json().catch(() => ({}));
             if (!res.ok) throw new Error(payload.message || `Incremental progress read failed (${res.status})`);
             const trackingStartedAt = Number(payload.metadata?.activityTrackingStartedAt) || 0;
@@ -7596,15 +7488,21 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
                 const setup = await refreshCharacterStorageStatus();
                 if (!setup || setup.migrationComplete !== true) {
                     characterStorageReady = false;
-                    // Continue to display the preserved legacy Tracker, but do not write it.
-                    try {
-                        const legacy = normalizeData(await fetchRemoteRecord(getCloudConfig()));
-                        const pendingSnapshot = clonePendingCellWrites();
-                        cloudData = legacy;
-                        if (Object.keys(pendingSnapshot).length) cloudData = applyPendingCellWrites(cloudData, legacy, pendingSnapshot);
-                        refreshTrackerUI();
-                    } catch (_) { /* Keep the local snapshot available if the legacy read also fails. */ }
+                    // A cached browser snapshot is safer than starting another expensive
+                    // full /latest hydration while the storage endpoint is failing or CPU
+                    // constrained. Only first-time browsers with no local snapshot make
+                    // one bounded legacy read to bootstrap their view.
+                    if (!hadLocalSnapshot) {
+                        try {
+                            const legacy = normalizeData(await fetchRemoteRecord(getCloudConfig()));
+                            const pendingSnapshot = clonePendingCellWrites();
+                            cloudData = legacy;
+                            if (Object.keys(pendingSnapshot).length) cloudData = applyPendingCellWrites(cloudData, legacy, pendingSnapshot);
+                            refreshTrackerUI();
+                        } catch (_) { /* Keep the initialized empty/local state visible. */ }
+                    }
                     setStatus(`🟠 Player storage setup is not complete · ${characterStorageSetupError || 'the original Tracker remains available; local edits are being retained'}`);
+                    if (isTrackerPageCurrentlyVisible()) setTrackerLiveSyncNote('error', hadLocalSnapshot ? 'Using saved Tracker snapshot · storage check failed; retrying automatically' : 'Player storage is not ready · retrying automatically');
                     return;
                 }
             } else {
@@ -7613,18 +7511,21 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
                 // legacy snapshot and their edits remain queued locally until readiness is true.
                 try { await fetchRemoteRevision(getCloudConfig()); startupRevisionChecked = true; } catch (_) {}
                 if (!characterStorageReady) {
-                    try {
-                        const legacy = normalizeData(await fetchRemoteRecord(getCloudConfig()));
-                        const pendingSnapshot = clonePendingCellWrites();
-                        cloudData = legacy;
-                        if (Object.keys(pendingSnapshot).length) cloudData = applyPendingCellWrites(cloudData, legacy, pendingSnapshot);
-                        refreshTrackerUI();
-                    } catch (_) { /* Leave cached data visible while setup is pending. */ }
+                    if (!hadLocalSnapshot) {
+                        try {
+                            const legacy = normalizeData(await fetchRemoteRecord(getCloudConfig()));
+                            const pendingSnapshot = clonePendingCellWrites();
+                            cloudData = legacy;
+                            if (Object.keys(pendingSnapshot).length) cloudData = applyPendingCellWrites(cloudData, legacy, pendingSnapshot);
+                            refreshTrackerUI();
+                        } catch (_) { /* Leave the initialized local state visible while setup is pending. */ }
+                    }
                     if (getPendingCellCharacterNames().length) {
                         updatePendingCellStatus('Waiting for administrator to finish player-storage setup · your edits are retained locally');
                     } else {
                         setStatus('🟠 Player storage is being initialized by an administrator · Tracker is temporarily read-only');
                     }
+                    if (isTrackerPageCurrentlyVisible()) setTrackerLiveSyncNote('error', hadLocalSnapshot ? 'Using saved Tracker snapshot · waiting for player-storage setup' : 'Player storage is not ready · retrying automatically');
                     if (pantheonDiscordUser) updateOverviewProfile(pantheonDiscordUser);
                     return;
                 }
@@ -7651,7 +7552,7 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
             if (localGlobalSnapshotIsUnchanged && !heldLegacyResetEdits) {
                 await synchronizeStartupFromKnownRevision(startupCachedRecordRevision, startupCachedStorageRevision);
             } else {
-                // First launch after this build has no verified incremental cursor, or the local
+                // First launch on this build has no verified incremental cursor, or the local
                 // shared snapshot contains unconfirmed global edits. Perform one canonical
                 // merge, then remember its cursors so future launches stay incremental.
                 await forceSync(false);
@@ -8230,15 +8131,30 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
         async function refreshSharedDataIfChanged(){
             const pendingCellSnapshot = clonePendingCellWrites(pendingCellWrites);
             const hasQueuedCellEdits=Object.keys(pendingCellSnapshot).length>0;
+            const now = Date.now();
             if(remoteRefreshBusy || document.visibilityState !== 'visible' || syncInProgress || window.__pantheonVersionWriteBusy || unsavedCloudChanges){
                 if(isTrackerPageCurrentlyVisible() && (unsavedCloudChanges || syncInProgress)) setTrackerLiveSyncNote('pending','Your shared settings are still saving…');
                 return false;
             }
-            // Focus, visibility, and in-app navigation can fire back-to-back. A recent
-            // revision check already covers all of them; avoid issuing duplicate D1 reads.
-            if(Date.now() - lastRemoteRefreshAttemptAt < 60000) return false;
             if(!hasCloudConfig()){
                 if(isTrackerPageCurrentlyVisible())setTrackerLiveSyncNote('error','Local mode · cloud sync unavailable');
+                return false;
+            }
+            if (now < remoteRefreshRetryAfterAt) {
+                if (isTrackerPageCurrentlyVisible()) {
+                    const seconds = Math.max(1, Math.ceil((remoteRefreshRetryAfterAt - now) / 1000));
+                    setTrackerLiveSyncNote('error', `Cloud sync unavailable · retrying in ${seconds}s · saved data remains available`);
+                }
+                return false;
+            }
+            // Focus, visibility, and in-app navigation can fire back-to-back. A recent
+            // revision check already covers all of them; never leave a false spinner when
+            // the check is deliberately skipped by this cooldown.
+            if(now - lastRemoteRefreshAttemptAt < 60000) {
+                if (isTrackerPageCurrentlyVisible()) {
+                    const checkedAt = lastSuccessfulRemoteRefreshAt || lastRemoteRefreshAttemptAt;
+                    setTrackerLiveSyncNote('current', checkedAt ? `Live · last checked ${trackerSyncTimeLabel(checkedAt)}` : 'Saved Tracker snapshot · next cloud check is scheduled');
+                }
                 return false;
             }
             remoteRefreshBusy = true;
@@ -8303,6 +8219,9 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
                     updateOverviewEventNotice();
                 }
                 lastRemoteRevision = revision;
+                lastSuccessfulRemoteRefreshAt = Date.now();
+                remoteRefreshFailureCount = 0;
+                remoteRefreshRetryAfterAt = 0;
                 persistRemoteSyncCursors();
                 persistGlobalSyncFingerprint(cloudData);
                 // A weekly report may have been archived by another owner/device while
@@ -8320,7 +8239,10 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
                 // unprocessed server changes are retried on the next poll.
                 lastRemoteRecordRevision = previousRecordRevision;
                 lastCharacterStorageRevision = previousStorageRevision;
-                if(isTrackerPageCurrentlyVisible())setTrackerLiveSyncNote('error','Could not check · retrying automatically');
+                remoteRefreshFailureCount = Math.min(8, remoteRefreshFailureCount + 1);
+                const retryDelay = Math.min(300000, 30000 * (2 ** Math.min(remoteRefreshFailureCount - 1, 4)));
+                remoteRefreshRetryAfterAt = Date.now() + retryDelay;
+                if(isTrackerPageCurrentlyVisible())setTrackerLiveSyncNote('error', `Could not check · retrying in ${Math.ceil(retryDelay/1000)}s · saved data remains available`);
                 return false;
             }finally{
                 remoteRefreshBusy = false;
@@ -8683,7 +8605,7 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
                 // This authenticated GET automatically creates the additive D1 tables and,
                 // if needed, imports the existing Tracker once. No dashboard SQL or button
                 // is required. The endpoint is idempotent after the first successful run.
-                const response = await fetch('/api/admin/character-storage', { method:'GET', credentials:'same-origin', cache:'no-store' });
+                const response = await fetchWithTimeout('/api/admin/character-storage', { method:'GET', credentials:'same-origin', cache:'no-store' }, 10000);
                 const payload = await response.json().catch(() => ({}));
                 if (!response.ok || payload.migrationComplete !== true) throw new Error(payload.error || payload.message || `Player storage setup unavailable (${response.status})`);
                 if (payload.migratedNow === true) {
@@ -9497,8 +9419,6 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
         let guildSocialActiveProfile = null;
         let guildSocialView = 'profile';
         let guildTrackerPreviewMode = false;
-        // Public profile extras are immutable per member for this browser session unless
-        // the owner edits their own profile. Reopening a member card must not refetch D1.
         const guildMemberExtrasCache = new Map();
         const guildMemberExtrasPending = new Map();
 
@@ -9640,7 +9560,6 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
         function openGuildForum() {
             guildSocialActiveProfile = null;
             guildTrackerPreviewMode = false;
-            document.querySelector?.('#guild-social-modal .guild-social-modal-card')?.classList.remove('is-tracker-report');
             guildSocialView = 'forum';
             const profilePanel = document.getElementById('guild-social-profile-panel');
             const forumPanel = document.getElementById('guild-forum-panel');
@@ -9658,7 +9577,6 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
             if (!profile) return;
             guildSocialActiveProfile = profile;
             guildTrackerPreviewMode = false;
-            document.querySelector?.('#guild-social-modal .guild-social-modal-card')?.classList.remove('is-tracker-report');
             guildSocialView = 'profile';
             const profilePanel = document.getElementById('guild-social-profile-panel');
             if (profilePanel) profilePanel.hidden = false;
@@ -9876,7 +9794,6 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
             if (!host || !profile) return;
             guildTrackerPreviewMode = true;
             guildSocialView = 'tracker-preview';
-            document.querySelector?.('#guild-social-modal .guild-social-modal-card')?.classList.add('is-tracker-report');
             const member = getGuildTrackerPreviewMember(profile);
             const title = document.getElementById('guild-social-title');
             const subtitle = document.getElementById('guild-social-subtitle');
@@ -9901,9 +9818,8 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
                         .filter(task => task && !bountyTaskNames.has(task.toLocaleLowerCase()) && !/\bbounty\b/i.test(task)))]
                 }))
                 .filter(category => category.tasks.length && !category.name.toLocaleLowerCase().includes('bounty'));
-            const localActivity = getGuildMemberLocalActivity(profile);
-            const weeklyTasks = localActivity ? localActivity.taskNames : getCompletionTaskNames(weeklyTaskNames);
-            const activity = localActivity?.activitySnapshot || (profile?.activitySnapshot && typeof profile.activitySnapshot === 'object' ? profile.activitySnapshot : null);
+            const weeklyTasks = getCompletionTaskNames(weeklyTaskNames);
+            const activity = profile?.activitySnapshot && typeof profile.activitySnapshot === 'object' ? profile.activitySnapshot : null;
             let completed = activity && Number.isFinite(Number(activity.completed)) ? Number(activity.completed) : 0;
             let eligible = activity && Number.isFinite(Number(activity.eligible)) ? Number(activity.eligible) : 0;
             if (!activity) {
@@ -9911,7 +9827,7 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
             }
             const activityRate = activity && activity.rate !== null && activity.rate !== undefined && Number.isFinite(Number(activity.rate))
                 ? Math.max(0,Math.min(100,Number(activity.rate))) : (eligible ? Math.round(completed / eligible * 100) : null);
-            const focus = localActivity?.nextFocus || (profile?.nextFocus && typeof profile.nextFocus === 'object' ? profile.nextFocus : null);
+            const focus = profile?.nextFocus && typeof profile.nextFocus === 'object' ? profile.nextFocus : null;
             const focusHtml = focus?.unavailable
                 ? '<span>No eligible weekly checks remain in this reset period.</span>'
                 : focus?.complete
@@ -9923,46 +9839,34 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
                 .filter(([key,value]) => value && typeof value === 'object' && Number.isFinite(Number(key)))
                 .sort((a,b) => Number(a[0]) - Number(b[0])).slice(-5);
             const archiveRows = getGuildTrackerPreviewArchive(archiveEntries,names);
-            const archiveLatest = archiveRows.length ? archiveRows[archiveRows.length - 1] : null;
-            const characterRows = names.map(charName => {
-                const characterProfile = (Array.isArray(member.characterProfiles) ? member.characterProfiles : []).find(item => identityMatchKey(item?.name || item?.ign) === identityMatchKey(charName));
-                const weekly = getGuildTrackerPreviewWeeklyRate(charName,weeklyTasks);
-                const taskCount = categories.reduce((sum,category) => sum + category.tasks.length,0);
-                return {charName,job:characterProfile?.isMain?'Main character':(characterProfile?.job||'Registered character'),weekly,taskCount};
-            });
-            const characterHtml = characterRows.length ? characterRows.map((item,index) => `
-                <article class="pt-report-character">
-                  <div class="pt-report-character-head"><strong>${escapeHTML(item.charName)}</strong><b>${item.weekly.rate === null ? '—' : `${item.weekly.rate}%`}</b></div>
-                  <small>${escapeHTML(item.job)} · ${item.weekly.completed}/${item.weekly.eligible} eligible tasks complete</small>
-                  <div class="pt-preview-meter"><span style="width:${item.weekly.rate === null ? 0 : item.weekly.rate}%"></span></div>
-                  <details data-report-character="${escapeHTML(item.charName)}"><summary>Show task breakdown · ${item.taskCount} checks</summary><div class="pt-report-task-list"></div></details>
-                </article>`).join('') : '<p class="pt-preview-empty">No Tracker characters are currently registered to this member.</p>';
+            const archiveHtml = archiveRows.length
+                ? `<div class=\"pt-preview-archive-list\">${archiveRows.map(item => `<div class=\"pt-preview-archive-row\"><span>${escapeHTML(item.label)}</span><div class=\"pt-preview-meter\"><span style=\"width:${Math.max(0,Math.min(100,item.rate))}%\"></span></div><strong>${item.rate}%</strong></div>`).join('')}</div>`
+                : '<p class=\"pt-preview-empty\">No archived weekly snapshots are available for these characters yet.</p>';
+            const characterHtml = names.length
+                ? names.map(charName => {
+                    const characterProfile = (Array.isArray(member.characterProfiles) ? member.characterProfiles : []).find(item => identityMatchKey(item?.name || item?.ign) === identityMatchKey(charName));
+                    const weekly = getGuildTrackerPreviewWeeklyRate(charName,weeklyTasks);
+                    const rateText = weekly.rate === null ? '—' : `${weekly.rate}%`;
+                    const categoryHtml = categories.map(category => {
+                        const taskStates = category.tasks.map(taskName => ({ taskName, ...getGuildTrackerPreviewState(charName,taskName) }));
+                        const doneCount = taskStates.filter(item => item.state === 'done').length;
+                        const eligibleCount = taskStates.filter(item => item.state !== 'excluded').length;
+                        const statusRows = taskStates.map(item => `<div class=\"pt-preview-task-row\"><span>${escapeHTML(item.taskName)}</span><span class=\"pt-preview-task-state ${item.state === 'done' ? 'is-done' : item.state === 'marked' ? 'is-marked' : item.state === 'excluded' ? 'is-na' : ''}\">${item.label}</span></div>`).join('');
+                        const groupLabel = category.group ? `${category.group} · ` : '';
+                        return `<details class=\"pt-preview-category\"><summary><span>${escapeHTML(groupLabel + category.name)}</span><small>${doneCount}/${eligibleCount} complete · ${taskStates.length} tasks</small></summary><div class=\"pt-preview-task-list\">${statusRows}</div></details>`;
+                    }).join('');
+                    return `<article class=\"pt-preview-character\"><div class=\"pt-preview-character-head\"><div class=\"pt-preview-character-name\"><strong>${escapeHTML(charName)}</strong><small>${characterProfile?.isMain ? 'Main character' : escapeHTML(characterProfile?.job || 'Registered character')}</small></div><strong class=\"pt-preview-character-rate\">${rateText}</strong></div><div class=\"pt-preview-meter\"><span style=\"width:${weekly.rate === null ? 0 : weekly.rate}%\"></span></div><small class=\"pt-preview-empty\">${weekly.completed} of ${weekly.eligible} eligible weekly checks complete</small><div class=\"pt-preview-character-categories\">${categoryHtml || '<span class=\"pt-preview-empty\">No task categories are available.</span>'}</div></article>`;
+                }).join('')
+                : '<p class=\"pt-preview-empty\">No Tracker characters are currently registered to this member.</p>';
             host.innerHTML = `
-                <div class="pt-member-tracker-report">
-                    <div class="pt-report-head"><div><p class="pt-preview-kicker">PANTHEON · READ-ONLY MEMBER REPORT</p><h4>${escapeHTML(profile?.pantheonName || member.name || 'Member')}’s weekly report</h4><p>Current reset progress · no editing or private account details</p></div><button type="button" class="btn btn-secondary" onclick="returnToGuildMemberProfile()">← Back to profile</button></div>
-                    <div class="pt-report-overview">
-                      <div class="pt-report-kpi"><strong>${activityRate === null ? '—' : `${activityRate}%`}</strong><span>Overall weekly completion</span><div class="pt-preview-meter"><span style="width:${activityRate === null ? 0 : activityRate}%"></span></div></div>
-                      <div class="pt-report-kpi"><strong>${completed}/${eligible}</strong><span>Eligible checks completed</span></div>
-                      <div class="pt-report-kpi"><strong>${names.length}</strong><span>Registered characters · latest saved week ${archiveLatest ? `${archiveLatest.rate}%` : 'not available'}</span></div>
-                    </div>
-                    <section class="pt-report-focus"><strong>Next focus</strong><p>${focus?.unavailable ? 'No eligible weekly checks remain.' : focus?.complete ? 'All eligible weekly checks are complete.' : focus?.tasks?.length ? `${escapeHTML(focus.characterName || 'Next character')}${focus.isMain ? ' · Main' : ''}: ${focus.tasks.map(task => escapeHTML(task.name || '')).join(', ')}. ${escapeHTML(focus.note || '')}` : 'Next focus is not available yet.'}</p></section>
-                    <section><div class="pt-preview-section-head"><h5>Character progress</h5><span>Open a character’s task breakdown only when needed</span></div><div class="pt-report-characters">${characterHtml}</div></section>
-                    <p class="pt-report-foot">Read-only report. N/A checks are excluded from eligible totals. Bounty assignments, notes, account identifiers, and private ledger information are never shown.</p>
+                <div class=\"pt-member-tracker-preview\">
+                    <div class=\"pt-preview-toolbar\"><div class=\"pt-preview-toolbar-copy\"><p class=\"pt-preview-kicker\">PANTHEON · MEMBER TRACKER</p><h4>${escapeHTML(profile?.pantheonName || member.name || 'Member')}’s Tracker</h4><p>Progress for registered characters and the current weekly reset period.</p><span class=\"pt-preview-readonly\">VIEW ONLY · NO EDITING</span></div><button type=\"button\" class=\"btn btn-secondary\" onclick=\"returnToGuildMemberProfile()\">← Back to profile</button></div>
+                    <div class=\"pt-preview-stats\"><div class=\"pt-preview-stat\"><strong>${activityRate === null ? '—' : `${activityRate}%`}</strong><span>Weekly completion</span><div class=\"pt-preview-meter\"><span style=\"width:${activityRate === null ? 0 : activityRate}%\"></span></div></div><div class=\"pt-preview-stat\"><strong>${completed}/${eligible}</strong><span>Eligible weekly checks complete</span></div><div class=\"pt-preview-stat\"><strong>${names.length}</strong><span>Registered Tracker characters</span></div></div>
+                    <section class=\"pt-preview-section\"><div class=\"pt-preview-section-head\"><h5>Next focus</h5><span>Current reset period</span></div><div class=\"pt-preview-focus\">${focusHtml}</div></section>
+                    <section class=\"pt-preview-section\"><div class=\"pt-preview-section-head\"><h5>Recent weekly history</h5><span>Up to 5 saved weeks</span></div>${archiveHtml}</section>
+                    <section class=\"pt-preview-section\"><div class=\"pt-preview-section-head\"><h5>Character progress</h5><span>${names.length} registered</span></div><div class=\"pt-preview-character-list\">${characterHtml}</div></section>
+                    <div class=\"pt-preview-privacy\">Read-only preview. Bounty assignments and notes, account identifiers, private ledger information, and editing controls are not displayed.</div>
                 </div>`;
-            // Build task rows only when requested. This keeps the initial report DOM small
-            // and avoids creating hundreds of hidden task nodes for large rosters.
-            host.querySelectorAll?.('details[data-report-character]')?.forEach(details => {
-                details.addEventListener('toggle', () => {
-                    if (!details.open || details.dataset.built === 'true') return;
-                    const charName = details.dataset.reportCharacter;
-                    const list = details.querySelector('.pt-report-task-list');
-                    if (!list) return;
-                    const rows = categories.flatMap(category => category.tasks.map(taskName => ({taskName,...getGuildTrackerPreviewState(charName,taskName)})))
-                        .filter(task => task.state !== 'excluded');
-                    list.innerHTML = rows.map(task => `<div class="pt-report-task"><span>${escapeHTML(task.taskName)}</span><b>${task.label}</b></div>`).join('') || '<span class="pt-preview-empty">No eligible tasks.</span>';
-                    details.dataset.built = 'true';
-                });
-            });
         }
         function openGuildTrackerPreview() {
             if (!guildSocialActiveProfile || !guildSocialActiveProfile.memberId) return;
@@ -9973,7 +9877,6 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
             if (!profile) return;
             guildTrackerPreviewMode = false;
             guildSocialView = 'profile';
-            document.querySelector?.('#guild-social-modal .guild-social-modal-card')?.classList.remove('is-tracker-report');
             const title = document.getElementById('guild-social-title');
             const subtitle = document.getElementById('guild-social-subtitle');
             if (title) title.textContent = 'Member Profile';
@@ -11113,7 +11016,7 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
             return buildPersonalizedTaskRecommendation(character, taskName, stats, archiveEntries, recentArchiveEntries);
         }
 
-        function initOverviewInsightsCarousel(root, restoreState = null) {
+        function initOverviewInsightsCarousel(root) {
             if (!root) return;
             const frame = root.querySelector('.pt-overview-carousel-frame');
             const track = root.querySelector('.pt-overview-carousel-track');
@@ -11127,13 +11030,7 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
             const count = originals.length;
             if (!count) return;
             const prefersReducedMotion = !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-            const restoredNameIndex = restoreState?.name
-                ? originals.findIndex(node => node.dataset.name === restoreState.name)
-                : -1;
-            const restoredNumericIndex = Math.max(1, Math.min(count, Number(restoreState?.index) || 1));
-            let index = restoredNameIndex >= 0 ? restoredNameIndex + 1 : restoredNumericIndex;
-            let paused = typeof restoreState?.paused === 'boolean' ? restoreState.paused : prefersReducedMotion;
-            let hovered = false, focused = false;
+            let index = 1, paused = prefersReducedMotion, hovered = false, focused = false;
             let dragStart = null, timer = null, transitioning = false, destroyed = false;
             const firstClone = originals[0].cloneNode(true);
             const lastClone = originals[count-1].cloneNode(true);
@@ -11225,33 +11122,24 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
             nextButton.addEventListener('click',next);
             document.addEventListener('visibilitychange',onVisibilityChange);
             setTransform(false);updateStatus();syncPause();start();
-            const carouselController = {
-                getState(){
-                    const realIndex = ((index - 1) % count + count) % count + 1;
-                    return { index:realIndex, name:originals[realIndex - 1]?.dataset.name || '', paused };
-                },
-                destroy(){
-                    if(destroyed)return;destroyed=true;clearInterval(timer);
-                    track.removeEventListener('transitionend',onTransitionEnd);
-                    frame.removeEventListener('keydown',onKeyDown);
-                    frame.removeEventListener('pointerdown',onPointerDown);
-                    frame.removeEventListener('pointerup',onPointerUp);
-                    frame.removeEventListener('pointercancel',onPointerCancel);
-                    root.removeEventListener('mouseenter',onMouseEnter);
-                    root.removeEventListener('mouseleave',onMouseLeave);
-                    root.removeEventListener('focusin',onFocusIn);
-                    root.removeEventListener('focusout',onFocusOut);
-                    pauseButton.removeEventListener('click',onPauseClick);
-                    prevButton.removeEventListener('click',prev);
-                    nextButton.removeEventListener('click',next);
-                    document.removeEventListener('visibilitychange',onVisibilityChange);
-                    if(window.__pantheonOverviewInsightsCarousel === carouselController) window.__pantheonOverviewInsightsCarousel = null;
-                }
-            };
-            window.__pantheonOverviewInsightsCarousel = carouselController;
+            window.__pantheonOverviewInsightsCarousel={destroy(){
+                if(destroyed)return;destroyed=true;clearInterval(timer);
+                track.removeEventListener('transitionend',onTransitionEnd);
+                frame.removeEventListener('keydown',onKeyDown);
+                frame.removeEventListener('pointerdown',onPointerDown);
+                frame.removeEventListener('pointerup',onPointerUp);
+                frame.removeEventListener('pointercancel',onPointerCancel);
+                root.removeEventListener('mouseenter',onMouseEnter);
+                root.removeEventListener('mouseleave',onMouseLeave);
+                root.removeEventListener('focusin',onFocusIn);
+                root.removeEventListener('focusout',onFocusOut);
+                pauseButton.removeEventListener('click',onPauseClick);
+                prevButton.removeEventListener('click',prev);
+                nextButton.removeEventListener('click',next);
+                document.removeEventListener('visibilitychange',onVisibilityChange);
+            }};
         }
         function renderOverviewActivity() {
-            lastOverviewInsightsRenderedAt = Date.now();
             const cont = document.getElementById('overview-activity');
             const completionCont = document.getElementById('overview-character-completion');
             const summary = document.getElementById('overview-insights-summary');
@@ -11297,7 +11185,6 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
                     states:insightCurrentStates,
                     completedAt:insightCurrentDoneAt,
                     weekStart:insightWeekStart,
-                    durationMs:7 * 24 * 60 * 60 * 1000,
                     now:pantheonNow()
                 },
                 taskWeight:getPantheonInsightTaskWeight,
@@ -11537,24 +11424,19 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
                     .slice(0,5)
                     .map(row => ({ name:`${row.name}${row.lowExposureNow ? ' · smaller pool' : ''}`, rate:Math.round(row.weightedRate || 0) }));
                 const momentumText = liveWeekInsight.momentum === 'Picking up'
-                    ? 'The recent normalized completion pace is higher than the preceding observed window.'
+                    ? 'Recorded completions have gained pace over the latest 48 hours.'
                     : liveWeekInsight.momentum === 'Cooling'
-                        ? 'The recent normalized completion pace is lower than the preceding observed window; this is a timing observation, not a failure signal.'
+                        ? 'Fewer weighted completions were recorded in the latest 48 hours than in the 48 hours before that; this is a timing observation, not a failure signal.'
                         : liveWeekInsight.momentum === 'Steady'
-                            ? 'The recent and preceding weighted completion pace is broadly steady after adjusting for their observed hours.'
-                            : liveWeekInsight.momentum === 'No recent activity'
-                                ? 'No timestamped weighted completions were recorded in either comparison window. This is a lack of recent events, not evidence of a steady pace.'
-                                : 'The week is still developing or there are not yet enough timestamped completions and observed hours to estimate momentum.';
-                const momentumEvidence = liveWeekInsight.momentumWindowsReady
-                    ? `The comparison normalizes each window to a 24-hour pace (${liveWeekInsight.priorWindowHours} observed prior hours versus ${liveWeekInsight.recentWindowHours} recent hours).`
-                    : 'A momentum comparison is withheld until both observed windows contain at least 24 hours.';
+                            ? 'Recent completion activity is broadly steady across the two latest 48-hour windows.'
+                            : 'The week is still developing or there are not yet enough timestamped completions to estimate momentum.';
                 const stageText = liveWeekInsight.stage === 'Final stretch' ? 'FINAL STRETCH' : liveWeekInsight.stage === 'Midweek' ? 'MIDWEEK' : 'OPENING DAYS';
                 const timeText = liveWeekInsight.hoursLeft <= 48
                     ? `${Math.ceil(liveWeekInsight.hoursLeft)} hours remain before reset.`
                     : `${Math.ceil(liveWeekInsight.elapsedHours)} hours have elapsed in this reset cycle.`;
                 addInsight('Current week momentum', `LIVE WEEK · ${stageText}`,
                     `${livePercent}% weighted progress across this week’s eligible task pool.`,
-                    `${liveWeekInsight.doneCount} of ${liveWeekInsight.eligibleCount} eligible task checks are complete so far across ${liveWeekInsight.activeCharacters} active character(s). ${momentumText} ${momentumEvidence} N/A and opted-out tasks are excluded, while higher-difficulty and longer group activities carry more weight. This is an interim progress pulse, not a final performance grade. ${timeText}`,
+                    `${liveWeekInsight.doneCount} of ${liveWeekInsight.eligibleCount} eligible task checks are complete so far across ${liveWeekInsight.activeCharacters} active character(s). ${momentumText} N/A and opted-out tasks are excluded, while higher-difficulty and longer group activities carry more weight. This is an interim progress pulse, not a final performance grade. ${timeText}`,
                     `${liveWeekInsight.doneCount} completed · ${liveWeekInsight.activeCharacters} characters active · ${liveWeekInsight.momentum.toLowerCase()}.`,
                     'Review live weekly progress', 'Recomputed from the Tracker data already loaded in this tab; no extra database request',
                     miniRowsCard('Current weighted progress by character', liveRows, 'No current eligible task checks are available yet.'), '◷');
@@ -11603,15 +11485,6 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
                     `${low.name}: ${Math.round(low.weightedRate)}% weighted · ${Math.round(low.gap)} points below the comparable median.`,
                     'Review the underlying task mix', `${low.confidence} evidence · ${low.supportingWeeks} supporting weeks · last ${low.weeks.length} saved snapshots`,
                     progressCard('Weighted completion', `${Math.round(low.weightedRate)}%`, `Comparable median ${Math.round(low.cohortMedian)}%`, low.weightedRate, 'Eligible observations', String(low.rawEligible)), '↘');
-            }
-
-            if (!weightedRoster?.outlier && weightedRoster?.outlierStatusDetail) {
-                addInsight('Roster comparison', 'HISTORICAL EVIDENCE · CURRENT WEEK SEPARATE',
-                    'No character currently meets the reliable-outlier threshold.',
-                    `${weightedRoster.outlierStatusDetail} The current reset week is deliberately kept out of the reliable historical score because its task opportunities are still in progress. It is monitored separately for momentum and late-week deviation, so a fresh reset does not erase the saved-week baseline.`,
-                    'No reliable historical outlier yet; current-week progress is tracked separately.',
-                    'Review comparable history', `${weightedRoster.comparableCount} comparable characters · ${weightedRoster.lowExposure.length} smaller task pool(s) separated`,
-                    progressCard('Comparable roster', `${weightedRoster.comparableCount}`, 'Characters with sufficient saved task history', weightedRoster.comparableCount, 'Outlier status', weightedRoster.outlierStatus || 'insufficient-history'), '◎');
             }
 
             if (bestChoice) {
@@ -11883,12 +11756,11 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
                   </div>
                 </div>
               </section>`;
-            const previousCarouselState = window.__pantheonOverviewInsightsCarousel?.getState?.() || null;
             if (window.__pantheonOverviewInsightsCarousel?.destroy) window.__pantheonOverviewInsightsCarousel.destroy();
             if (cont) {
                 cont.setAttribute('aria-live','off');
                 cont.innerHTML = insightHtml;
-                initOverviewInsightsCarousel(cont.querySelector('.pt-overview-carousel'), previousCarouselState);
+                initOverviewInsightsCarousel(cont.querySelector('.pt-overview-carousel'));
             }
 
             const sortedMetrics = [...metrics].sort((a,b) => {
@@ -15231,7 +15103,7 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
 
         const LANDING_PREFERENCE_KEY = 'pantheon-tracker-default-landing-v1';
         const LANDING_OPTIONS = ['overview', 'tracker-personal', 'team-builder', 'card-database', 'member-roster', 'salary'];
-        const PANTHEON_TOOLS_VERSION = 'v1.7.0-r02';
+        const PANTHEON_TOOLS_VERSION = 'v1.7.0-r01';
         // Recent patch releases are intentionally silent. Keep the welcome/release modal
         // disabled for this build; profile and weekly-report prompts remain independent.
         const WELCOME_RELEASE_MODAL_ENABLED = false;
@@ -15714,19 +15586,7 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
         });
 
         let deadlineModeRefreshTimer = null;
-        let overviewInsightsRefreshTimer = null;
-        let lastOverviewInsightsRenderedAt = 0;
         let lastRenderedDeadlineMode = '';
-        function refreshLiveOverviewInsights(force = false) {
-            if (document.visibilityState !== 'visible') return;
-            const overview = document.getElementById('overview-page');
-            if (!overview || overview.classList.contains('hidden-page')) return;
-            if (!force && Date.now() - lastOverviewInsightsRenderedAt < 5 * 60 * 1000) return;
-            const carousel = document.querySelector('#overview-activity .pt-overview-carousel');
-            // Do not replace carousel DOM while the user is interacting with it.
-            if (carousel && (carousel.matches(':hover') || carousel.contains(document.activeElement))) return;
-            renderOverviewActivity();
-        }
         function refreshDeadlineModeDisplay() {
             if (document.visibilityState !== 'visible') return;
             const pace = getWeeklyPaceContext();
@@ -15744,15 +15604,8 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
             if (deadlineModeRefreshTimer) return;
             lastRenderedDeadlineMode = getDeadlineMode().key;
             deadlineModeRefreshTimer = window.setInterval(refreshDeadlineModeDisplay, 60000);
-            overviewInsightsRefreshTimer = window.setInterval(() => refreshLiveOverviewInsights(false), 5 * 60 * 1000);
-            window.addEventListener('focus', () => {
-                refreshDeadlineModeDisplay();
-                refreshLiveOverviewInsights(false);
-            });
-            document.addEventListener('visibilitychange', () => {
-                refreshDeadlineModeDisplay();
-                if (!document.hidden) refreshLiveOverviewInsights(false);
-            });
+            window.addEventListener('focus', refreshDeadlineModeDisplay);
+            document.addEventListener('visibilitychange', refreshDeadlineModeDisplay);
         }
 
         function showAppPage(page) {
@@ -15779,7 +15632,6 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
             // Every in-app page transition is a freshness boundary: read the no-store D1
             // revision/record instead of trusting a page-local snapshot. The release check
             // also runs here, not just on focus or the background timer.
-            if (page === 'tracker') setTrackerLiveSyncNote('checking','Checking guild updates…');
             if (typeof refreshSharedDataIfChanged === 'function') refreshSharedDataIfChanged().catch(() => {});
             if (typeof window.__pantheonCheckReleaseNow === 'function') window.__pantheonCheckReleaseNow();
             if (page === 'team-builder') { populateTeamBuilderRosterFilter(); renderTeamBuilder(); history.replaceState(null, '', '#team-builder'); }
@@ -16181,7 +16033,7 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
  presenceButton.setAttribute('aria-controls','online-presence-pane');
  presenceButton.addEventListener('click',()=>setPresenceOpen(pane.hidden));
  const collapseButton=$('#online-presence-collapse',pane);
- if(collapseButton){collapseButton.textContent='×';collapseButton.setAttribute('aria-label','Close online roster');collapseButton.setAttribute('title','Close online roster');collapseButton.onclick=()=>setPresenceOpen(false);}
+ if(collapseButton){collapseButton.textContent='×';collapseButton.removeAttribute('aria-expanded');collapseButton.setAttribute('aria-label','Close online roster');collapseButton.setAttribute('title','Close online roster');collapseButton.onclick=()=>setPresenceOpen(false);}
  function syncRail(){
    const active=$$('.app-page').find(page=>!page.classList.contains('hidden-page'));
    rail.querySelectorAll('[data-r20-page]').forEach(button=>{
@@ -16402,7 +16254,11 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
          setStat('r22-stat-outlier',`${low.name} (${classOf(low.name)})`,`${Math.round(low.weightedRate)}% task-weighted · ${low.supportingWeeks}/${low.weeksObserved} weeks support the gap · ${Math.round(low.gap)} pts below median · ${low.confidence.toLowerCase()} confidence`,'down');
        } else {
          const smallPool=weighted?.lowExposure?.length || 0;
-         const detail=`${weighted?.outlierStatusDetail || (weighted?.comparableCount < 2 ? 'Not enough comparable archived history yet.' : 'No sustained weighted gap met the reliability threshold.')} ${smallPool} smaller task pool(s) kept separate. Current reset week is monitored separately and is not treated as a completed historical week.`;
+         const detail=weighted?.comparableCount < 2
+           ? `Not enough comparable history · ${smallPool} smaller task pool(s) kept separate`
+           : weighted?.tiedLowestCount > 1
+             ? `Lowest weighted scores are still tied · ${smallPool} smaller task pool(s) excluded`
+             : `No sustained, material weighted gap · ${smallPool} smaller task pool(s) excluded`;
          setStat('r22-stat-outlier','No reliable outlier',detail,'neutral');
        }
        const countRows=data.rows.filter(x=>Number.isFinite(x.done));
@@ -16544,8 +16400,6 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
  .pantheon-r20-user-chip{max-width:none!important;padding-left:8px!important}
  .pantheon-r21-tracker-tab{font-size:10px}
 }
-
-
 </style>
 
 
@@ -16717,8 +16571,6 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
 .pantheon-r22-stat-card .pantheon-r20-stat-value#r22-stat-outlier,.pantheon-r22-stat-card .pantheon-r20-stat-value#r22-stat-most{font-size:clamp(12px,1vw,16px)!important;line-height:1.35!important;overflow-wrap:anywhere!important}
 .pantheon-r22-stat-card .pantheon-r20-stat-foot{overflow-wrap:anywhere!important}
 
-
-
 </style>
 
 
@@ -16787,8 +16639,6 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
 :root[data-pantheon-theme="pastel"] .pantheon-r21-tracker-tab.is-active{background:linear-gradient(110deg,#eadbff,#ffe3f0)!important;color:#67427f!important;border-color:#d6b5ea!important}
 :root[data-pantheon-theme="eye-comfort"] .pantheon-r20-hero{background:linear-gradient(112deg,#f3e4cf,#f8eddc)!important;border-color:#d8c4a7!important}
 :root[data-pantheon-theme="light"] .pantheon-r20-hero{background:linear-gradient(112deg,#e0e8ef,#edf1f4)!important;border-color:#c9d4dd!important}
-
-
 </style>
 
 
@@ -16852,8 +16702,6 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
 @media(max-width:900px){#overview-page .pt-insight-slide{grid-template-columns:minmax(0,1fr) minmax(200px,.72fr)!important;gap:16px!important}}
 @media(max-width:700px){#overview-page .overview-activity-panel,#overview-page .overview-completion-panel{padding:14px!important}#overview-page .pt-overview-carousel{padding:8px!important}#overview-page .pt-insight-slide{grid-template-columns:minmax(0,1fr)!important;gap:14px!important;min-height:0!important;padding:17px!important}#overview-page .pt-insight-slide h3{font-size:1.2rem!important}#overview-page .pt-insight-body-full,#overview-page .pt-insight-body-compact{font-size:.73rem!important;line-height:1.7!important}#overview-page .pt-insight-side-card{padding:13px!important}#overview-page .pt-overview-carousel-footer{align-items:flex-start!important;flex-direction:column!important}#overview-page .pt-overview-carousel-controls{width:100%!important;justify-content:flex-end!important;flex-wrap:wrap!important}#overview-page .pt-overview-carousel-auto-note{display:none!important}#overview-page .pt-overview-carousel-status{min-width:0!important}}
 @media(prefers-reduced-motion:reduce){#overview-page .pt-overview-carousel-track,#overview-page .pt-overview-carousel-dot,#overview-page .pt-insight-bar span{transition:none!important}}
-
-
 </style>
 
 
@@ -16907,8 +16755,6 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
   -webkit-text-fill-color:var(--pt-text)!important;
   text-shadow:none!important;
 }
-
-
 </style>
 
 
@@ -16961,8 +16807,6 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
   .pantheon-r20-hero::before{right:-12%!important;width:58%!important;opacity:.58!important}
   .pantheon-r20-hero::after{right:-2%!important;width:46%!important;opacity:.42!important}
 }
-
-
 </style>
 
 
@@ -17040,8 +16884,6 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
   .pantheon-hub-background-control label{font-size:8px!important}
   .pantheon-hub-background-control select{min-width:104px!important;max-width:132px!important}
 }
-
-
 </style>
 
 
@@ -17087,8 +16929,6 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
   :root[data-pantheon-theme="eye-comfort"] .pantheon-r20-hero[data-hub-background="pantheon"]::before,
   :root[data-pantheon-theme="pastel"] .pantheon-r20-hero[data-hub-background="pantheon"]::before{opacity:.56!important}
 }
-
-
 </style>
 
 
@@ -17158,8 +16998,6 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
       linear-gradient(0deg,color-mix(in srgb,var(--r20-panel) 48%,transparent),transparent 40%,color-mix(in srgb,var(--r20-panel2) 28%,transparent))!important;
   }
 }
-
-
 </style>
 
 
@@ -17225,8 +17063,6 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
   .pantheon-r20-hero[data-hub-background="pantheon"]::before{width:70%!important;background-size:auto 92%!important;background-position:right center!important;opacity:.68!important}
   .pantheon-r20-hero[data-hub-background="pantheon"]::after{background:radial-gradient(ellipse at 84% 50%,color-mix(in srgb,var(--r20-accent) 5%,transparent),transparent 70%),linear-gradient(90deg,color-mix(in srgb,var(--r20-panel2) 28%,transparent),transparent 78%)!important;opacity:.9!important}
 }
-
-
 </style>
 
 
@@ -17309,8 +17145,6 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
 @media(prefers-reduced-motion:reduce){
   .pantheon-hub-smoke::before,.pantheon-hub-smoke::after{animation:none!important;opacity:.18!important;transform:none!important}
 }
-
-
 </style>
 
 <style id="pantheon-r51-tracker-focus-guide">
@@ -17455,8 +17289,6 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
 @media(prefers-reduced-motion:no-preference){
   #dn-tracker td.interactive-cell,#dn-tracker #header-row th.char-col{transition:background-color .12s ease,color .12s ease,border-color .12s ease,outline-color .12s ease,box-shadow .12s ease}
 }
-
-
 </style>
 
 <script id="pantheon-r51-tracker-focus-guide-runtime">

@@ -3,6 +3,7 @@ import { decodePantheonCompactRecord, encodePantheonCompactRecord } from '../../
 import { registrationWriteViolation, repairBootstrapAdminOwnerLinks, resolveDiscordOwnerMember } from '../../../_utils/registration-guard.js';
 import { denyNonAdminRevisionJournalAccess } from '../../../_utils/admin-tool-access.js';
 import { bumpCharacterStorageRevision, getCharacterStorageState, isCharacterStorageMigrationBusy, syncCharacterIndexes, syncCharacterStorageSettings } from '../../../_utils/character-storage.js';
+import { invalidateCommunityDirectoryCache } from '../../../_utils/community.js';
 
 const MAIN_ID = 'pantheon-main';
 const LEDGER_OWNER_NAMES = new Set(['bio', 'cheean', 'cho']);
@@ -650,9 +651,18 @@ export async function onRequestPut(context) {
       if (targetId === MAIN_ID) {
         const previousDecoded = decodePantheonCompactRecord(JSON.parse(current.record_json));
         const savedDecoded = decodePantheonCompactRecord(recordToStore);
-        const ownerIndexChanged = JSON.stringify(previousDecoded?.settings?.memberDirectory || []) !== JSON.stringify(savedDecoded?.settings?.memberDirectory || [])
+        const memberDirectoryChanged = JSON.stringify(previousDecoded?.settings?.memberDirectory || []) !== JSON.stringify(savedDecoded?.settings?.memberDirectory || []);
+        const communityDefinitionChanged = JSON.stringify(previousDecoded?.settings?.categories || []) !== JSON.stringify(savedDecoded?.settings?.categories || [])
+          || JSON.stringify(previousDecoded?.settings?.extraDungeonTasks || []) !== JSON.stringify(savedDecoded?.settings?.extraDungeonTasks || [])
+          || JSON.stringify(previousDecoded?.settings?.lootWeights || {}) !== JSON.stringify(savedDecoded?.settings?.lootWeights || {});
+        const ownerIndexChanged = memberDirectoryChanged
           || JSON.stringify(previousDecoded?.settings?.rosters || []) !== JSON.stringify(savedDecoded?.settings?.rosters || [])
           || JSON.stringify(previousDecoded?.settings?.categories || []) !== JSON.stringify(savedDecoded?.settings?.categories || []);
+        if (memberDirectoryChanged || communityDefinitionChanged) {
+          // The write has committed. Drop the cached directory and online roster now
+          // instead of leaving new registrations/profile links hidden for five minutes.
+          await invalidateCommunityDirectoryCache(context.request);
+        }
         if (ownerIndexChanged) {
           try {
             await syncCharacterIndexes(env, savedDecoded, savedAt);

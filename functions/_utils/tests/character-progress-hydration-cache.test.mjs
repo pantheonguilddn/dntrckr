@@ -19,6 +19,8 @@ let clearedAt = 0;
 let activityTrackingStartedAt = 12345;
 const queryCounts = { cells:0, timing:0, activity:0, archives:0 };
 const queryTexts = {};
+let latestMetadataReads = 0;
+let latestFullRecordReads = 0;
 
 function makeEnv() {
   return {
@@ -39,7 +41,12 @@ function makeEnv() {
               };
             }
             if (query.includes('SELECT tracking_started_at')) return { tracking_started_at:activityTrackingStartedAt };
+            if (query.includes('SELECT updated_at FROM data_records')) {
+              latestMetadataReads++;
+              return { updated_at:2 };
+            }
             if (query.includes('SELECT id, name, record_json, created_at, updated_at FROM data_records')) {
+              latestFullRecordReads++;
               return {
                 id:'pantheon-main', name:'Pantheon',
                 record_json:JSON.stringify({ schemaVersion:1, settings:{ memberDirectory:[], analyticsHistoryClearedAt:clearedAt } }),
@@ -138,6 +145,31 @@ try {
   const latestPayload = await latestResponse.json();
   assert.equal(latestPayload.metadata.characterStorageRevision, 20,
     'the full snapshot publishes the cache revision as its incremental-sync cursor');
+  assert.equal(latestResponse.headers.get('X-Pantheon-Full-Snapshot-Cache'), 'MISS');
+  const fullReadsAfterColdSnapshot = latestFullRecordReads;
+  const cachedLatestResponse = await getLatestSnapshot({
+    params:{ id:'pantheon-main' },
+    request:new Request('https://dntrckr.pages.dev/api/cloud/b/pantheon-main/latest'),
+    env,
+    data:{ session:{ discordId:'viewer-2' } }
+  });
+  assert.equal(cachedLatestResponse.status, 200);
+  assert.equal(cachedLatestResponse.headers.get('X-Pantheon-Full-Snapshot-Cache'), 'HIT');
+  assert.equal(latestFullRecordReads, fullReadsAfterColdSnapshot,
+    'a warm final-snapshot cache avoids selecting and parsing the large record_json field');
+
+  // Ordinary checkbox revisions intentionally do not invalidate the full snapshot cache;
+  // its older cursor lets /changes replay writes without rebuilding the guild-wide object.
+  storageRevision = 22;
+  const ordinaryWriteCachedResponse = await getLatestSnapshot({
+    params:{ id:'pantheon-main' },
+    request:new Request('https://dntrckr.pages.dev/api/cloud/b/pantheon-main/latest'),
+    env,
+    data:{ session:{ discordId:'viewer-3' } }
+  });
+  assert.equal(ordinaryWriteCachedResponse.headers.get('X-Pantheon-Full-Snapshot-Cache'), 'HIT');
+  assert.equal((await ordinaryWriteCachedResponse.json()).metadata.characterStorageRevision, 20,
+    'ordinary cell writes retain the prior snapshot cursor for incremental replay');
 
   const cachedEntry = [...cacheStore.entries()].find(([key]) => key.includes('progress-hydration/v2'));
   assert.ok(cachedEntry, 'the combined guild-wide progress snapshot is stored in the edge cache');
@@ -148,7 +180,7 @@ try {
   fullRevision = 6;
   const structurallyFresh = await hydrateCharacterProgress(env, { settings:{} });
   assert.equal(structurallyFresh.__pantheonProgressHydrationCacheStatus, 'MISS');
-  assert.equal(structurallyFresh.__pantheonCharacterStorageRevision, 21);
+  assert.equal(structurallyFresh.__pantheonCharacterStorageRevision, 22);
   assert.equal(queryCounts.cells, 2);
   assert.equal(queryCounts.timing, 2);
   assert.equal(queryCounts.activity, 2);

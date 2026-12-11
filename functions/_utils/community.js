@@ -5,6 +5,34 @@ const arr = value => Array.isArray(value) ? value : [];
 
 const COMMUNITY_DIRECTORY_CACHE_KEY = new Request('https://pantheon-cache.internal/community-directory-v1');
 
+function presenceCacheKey(request) {
+  try { return new Request(`${new URL(request.url).origin}/__pantheon-cache/presence-v1`); }
+  catch (_) { return null; }
+}
+
+// Cache API entries are local to a Cloudflare data centre. Invalidate the current
+// colo immediately after a canonical member/allowlist write; untouched colos keep
+// the bounded five-minute TTL and then refresh from D1.
+export async function invalidatePresenceCache(request) {
+  const edgeCache = globalThis.caches?.default;
+  const key = presenceCacheKey(request);
+  if (!edgeCache || !key || typeof edgeCache.delete !== 'function') return false;
+  try { await edgeCache.delete(key); return true; }
+  catch (_) { return false; }
+}
+
+export async function invalidateCommunityDirectoryCache(request) {
+  const edgeCache = globalThis.caches?.default;
+  if (!edgeCache || typeof edgeCache.delete !== 'function') return false;
+  const keys = [COMMUNITY_DIRECTORY_CACHE_KEY];
+  const presenceKey = presenceCacheKey(request);
+  if (presenceKey) keys.push(presenceKey);
+  try {
+    await Promise.all(keys.map(key => edgeCache.delete(key)));
+    return true;
+  } catch (_) { return false; }
+}
+
 export async function loadCommunityDirectory(env) {
   // Presence, Forum, Messages and Profiles all need the same shared roster. Cache
   // only the small fields those endpoints consume; never put private cells, notes,

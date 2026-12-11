@@ -1,71 +1,29 @@
-# Pantheon Tools 1.7.0-r01
+# Pantheon Tools 1.7.0-r01 — contingency package
 
-## Release intent
+This is an R01-derived fallback package for the existing Pantheon Tools Cloudflare Pages project. It preserves the R01 server/schema baseline and the later browser-only Activity Insights logic, while adding targeted D1 read containment, Worker CPU workload bounds, and the Online Roster close-button correction.
 
-This release returns to the r58 reliability baseline for character data ownership and saving, while carrying forward the later functionality members have been using. It also removes several recurring read-amplification paths. It is deliberately additive: no D1 table or index is dropped, no member data is deleted, and no bulk historical backfill is run at startup.
+## Included changes
 
-## Preserved core behavior from r58
+- **Activity Insights helper:** `pantheon-intelligence.js` runs locally against Tracker data already loaded into the tab. It adds weighted task scoring, exposure-aware comparisons, N/A/bounty exclusions, repeated-week evidence requirements, tie suppression, and fair momentum comparisons. It makes no fetch, XHR, WebSocket, IndexedDB, Cache API, or D1 calls.
+- **Online Roster:** The existing left-rail Guild Presence button remains in place. The header × closes the whole roster panel. The guild-wide list is fetched on explicit open and refreshed every five minutes only while open. The member's own heartbeat continues every five minutes.
+- **Three-query hydration cache:** The expensive `character_task_cells`, `character_completion_timing`, and `character_activity_events` result sets are cached together for five minutes per Cloudflare data centre. Concurrent misses in one Worker isolate are coalesced. The cache key includes migration generation, history-clear time, activity tracking start, and a full structural invalidation revision.
+- **Incremental sync correctness:** The cache retains the revision cursor belonging to the cached snapshot. If newer changes exist, the client continues from that older cursor through `/changes`; it does not falsely mark the cached payload as current. Structural character/ownership changes and history-clear changes invalidate the cached snapshot.
+- **Complete snapshot response cache:** The fully hydrated and compact-encoded `/latest` response is cached for 60 seconds per data centre, separately for public and ledger-authorized viewers. Warm requests avoid re-reading and re-parsing the large `record_json` field, rehydrating all character maps, and re-encoding the response. Concurrent cold builds in one Worker isolate are coalesced.
+- **Bounded delta CPU work:** `/changes` now returns at most 300 rows per feed (900 total) and advances using a safe revision cursor. It does not process 10,000 rows per feed in a single Worker invocation. A single oversized revision that cannot be safely split returns a retryable error instead of an infinite page loop.
+- **Startup/loading fail-safe:** Routine admin readiness no longer runs full progress-table counts. The readiness call has a timeout, local snapshots are not replaced with a second expensive full read after setup errors, and sync failures use bounded exponential backoff. The Tracker status label exits “Checking…” on cooldown and error paths.
+- **Profile and directory reads:** Member profile GET no longer scans `character_task_cells` or creates schema objects. Activity and next-focus summaries are calculated from the already-hydrated Tracker data in the browser. Profile extras are cached in-tab for five minutes and same-member requests are coalesced. The minimal community directory edge cache is five minutes.
+- **Other read controls:** Main Tracker status cache is 30 seconds, presence list cache is five minutes, presence heartbeat/list cadence is five minutes, and the existing change-feed/session/reset caches and retry guards remain in place.
 
-- Owner-scoped checkbox and bounty-note editing enforced in both the browser and D1 API.
-- Per-character writes, batches capped at 40 task edits, local pending-save outbox, server acknowledgement, and retry recovery.
-- Administrator can observe member progress but cannot edit another member's checkboxes or notes; administrator can still edit their own registered characters.
-- Weekly reset remains owner-scoped, uses Manila Saturday 09:00, preserves post-boundary check-ins, and archives only evidence that can be reconstructed.
-- Existing D1 data, sessions, roster links, and indexes are retained.
+## Compatibility and data safety
 
-## Later features retained
+- `version.json`, the HTML title, and the application marker all remain `1.7.0-r01` / `v1.7.0-r01` so this can serve as a same-version fallback.
+- `schema.sql` is retained unchanged from the R01 package. The added full-invalidation revision uses the existing storage metadata/change-journal tables; it does not add a migration or require manual SQL.
+- Existing D1 rows, Tracker records, owner links, sessions, OAuth configuration, and browser storage are retained.
+- There are no `DROP TABLE`, `DROP INDEX`, data resets, or bulk backfills.
+- The existing Member Tracker preview and profile functionality are retained.
 
-- Forum GIF binary chunk storage and inline GIF rendering, including compatibility with older attachments.
-- Character Activity Insights, timestamped completion events, peak activity and character attention analysis.
-- Salary Calculator Clear control.
-- Persistent green Events banner with `LIVE EVENT | UP NEXT`, one label per category, upcoming fade treatment, and sidebar-aware positioning.
-- 30-day rolling Discord sessions.
-- Canonical single-source version marker and reload-loop protection.
-- Weekly report and reset recovery improvements.
+## Validation scope
 
-## Read-reduction changes
+Local regression tests (including bounded pagination and CPU/loading fail-safe cases), JavaScript syntax checks for all Functions and HTML inline scripts, version consistency, and ZIP integrity are run for this package. These checks do not connect to the production D1 account, Discord OAuth, or Cloudflare edge network and therefore cannot prove the account-level CPU quota will never be reached. The fixes target the identified high-cost snapshot, delta, and startup paths; other Functions, global traffic, edge-cache misses, and external causes can still consume CPU.
 
-### Tracker synchronization
-
-- Shared revision checks: every 120 seconds while Tracker is visible and every 300 seconds elsewhere. The local 15-second timer is only a scheduler tick; it does not send a request each tick.
-- Focus/navigation bursts are coalesced. A completed reset boundary does not trigger another full Tracker snapshot on every focus or tab resume.
-- Full Tracker hydration is reserved for an actual shared-record change, missing incremental cursor, or an actual reset/archive change requiring confirmation.
-
-### Presence sidebar
-
-- Member directory refresh: every 300 seconds, with a 60-second edge cache.
-- Heartbeat: every 300 seconds, with a 270-second same-edge lease and a D1-side 270-second duplicate guard.
-- Presence listing no longer executes a correlated latest-session avatar lookup for every allowed member. It uses the avatar stored with the member's last heartbeat.
-- Presence API no longer runs CREATE/ALTER/INDEX DDL from request handlers. It relies on the existing r58 `user_presence` table and indexes.
-
-### Short shared caches
-
-- Tracker revision status: 10 seconds per Cloudflare data centre.
-- Identical incremental change cursors: 15 seconds per data centre.
-- Authenticated session result: 15 seconds per data centre; logout explicitly evicts the local cached token entry.
-- Activity tracking start marker: 300 seconds per data centre.
-- Reset task catalogue: 60 seconds per data centre.
-
-Cloudflare's Cache API is data-centre local, not a single globally shared cache. These caches collapse bursts within a location; they do not guarantee one D1 read globally.
-
-## D1 schema safety
-
-- r58 indexes are preserved. No `DROP INDEX`, `DROP TABLE`, or replacement of existing data tables is included.
-- A one-time schema marker upgrade from version 1 to version 2 adds `character_weekly_archives` and `tracker_system_reset_state` if absent, preserves existing rows, and marks the upgrade complete only after the additive DDL batch succeeds.
-- No bulk member-cell migration or historical activity backfill is run.
-- The existing 42-day activity and 90-day timing retention deletes remain indexed and scoped as before.
-- No new database, D1 binding, Worker, Cron Trigger, secret, or manual SQL step is required.
-
-## What is not claimed
-
-This release reduces known, repeatable sources of D1 reads, especially the r58 presence-list poll and active Tracker polling. It has not been measured against the live Cloudflare D1 account. The remaining workload depends on the number of open tabs, their Cloudflare data-centre locations, actual allowed-member count, and the live Top Queries by Rows Read. Do not interpret local tests as a guarantee that the Free daily allowance can never be exceeded.
-
-## Validation performed
-
-- All 9 automated regression test files passed.
-- All 32 Cloudflare Function JavaScript files passed Node syntax checks.
-- All inline scripts in `index.html` and `admin.html` passed syntax checks.
-- SQLite schema compatibility test applied the new schema over a simulated r58 database with existing representative member/session/presence/character rows. Existing row counts and values were preserved; the schema could be applied twice.
-- SQLite EXPLAIN QUERY PLAN checks confirmed indexed lookups for presence, session auth, checkbox acknowledgements, retention deletes, and change-feed deltas.
-- Version markers and ZIP integrity passed.
-
-No live production D1, Discord OAuth, or browser visual test was performed during packaging.
+Cloudflare Cache API entries are data-centre-local, not a single globally shared cache. A cold cache in another data centre can still query D1. This package substantially reduces repeated same-location full hydration/profile/presence scans, but it cannot promise that usage will never reach the daily allowance under every traffic pattern.
