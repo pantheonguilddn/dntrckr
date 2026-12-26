@@ -273,6 +273,21 @@ export function preserveMissingWeeklyArchives(previousRecord, nextRecord) {
 }
 
 /**
+ * A self-service Member Roster save is not a weekly-analytics write. The browser's
+ * hydrated snapshot may be shorter than the canonical data_records archive (for
+ * example, /latest overlays a five-week D1 archive window). Keep the committed
+ * archive byte-for-byte for this transaction so adding/removing a character cannot
+ * accidentally look like privileged history pruning. Normal owner-scoped weekly
+ * analytics saves continue through the regular authorization path when no roster
+ * intent is present; Admin View retains explicit archive-pruning behavior.
+ */
+export function preserveWeeklyArchiveDuringMemberDirectoryWrite(previousRecord, nextRecord, hasMemberDirectoryIntent = false) {
+  if (!hasMemberDirectoryIntent || !nextRecord || typeof nextRecord !== 'object') return false;
+  nextRecord.weeklyArchive = { ...obj(previousRecord?.weeklyArchive) };
+  return true;
+}
+
+/**
  * Protect the canonical Member Roster, its projected Tracker rosters, and character jobs
  * when a regular member writes the shared `pantheon-main` record. Character progress,
  * archives, timing, and reset markers are limited to the signed-in owner's registered data.

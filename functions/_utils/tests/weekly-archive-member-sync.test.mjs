@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { dirname, resolve } from 'node:path';
 import {
   preserveMissingWeeklyArchives,
+  preserveWeeklyArchiveDuringMemberDirectoryWrite,
   registeredCharacterNamesForMember,
   registrationWriteViolation
 } from '../registration-guard.js';
@@ -59,6 +60,19 @@ assert.equal(preserveMissingWeeklyArchives(previous, staleNext), 2);
 assert.deepEqual(staleNext.weeklyArchive, previous.weeklyArchive);
 assert.equal(registrationWriteViolation(previous, staleNext, session, { enforceForAdmin: true }), '');
 
+// Character registration is a roster-only write. Even if the browser submits a
+// hydrated five-week snapshot that omits canonical older weeks, preserve the entire
+// committed archive for this request rather than returning an archive-deletion 403.
+const registrationWrite = structuredClone(previous);
+registrationWrite.weeklyArchive = { 'week-recent': { createdAt: 200, rates: { Levikins: 90 }, states: { Levikins: 'ddd' } } };
+assert.equal(preserveWeeklyArchiveDuringMemberDirectoryWrite(previous, registrationWrite, true), true);
+assert.deepEqual(registrationWrite.weeklyArchive, previous.weeklyArchive);
+assert.equal(registrationWrite.weeklyArchive['week-older'].rates.OtherChar, 25);
+assert.equal(registrationWriteViolation(previous, registrationWrite, session, { enforceForAdmin: true }), '', 'self-service roster edits cannot accidentally prune or rewrite weekly archives');
+const ordinarySync = structuredClone(previous);
+ordinarySync.weeklyArchive = {};
+assert.equal(preserveWeeklyArchiveDuringMemberDirectoryWrite(previous, ordinarySync, false), false, 'ordinary owner-scoped analytics sync is not frozen by roster protection');
+
 // A member's own archived analytics still update; a foreign character remains protected.
 const ownUpdate = structuredClone(previous);
 ownUpdate.weeklyArchive['week-recent'].rates.Levikins = 75;
@@ -72,7 +86,8 @@ assert.match(
 
 // The API restores omitted weeks before invoking the existing administrator-only deletion guard,
 // and uses the same linked-roster ownership projection when preserving progress.
-assert.match(route, /preserveMissingWeeklyArchives\(previous, next\);[\s\S]*registrationWriteViolation\(previous, next/);
+assert.match(route, /preserveWeeklyArchiveDuringMemberDirectoryWrite\(previous, next, memberDirectoryIntents\.length > 0\);[\s\S]*registrationWriteViolation\(previous, next/);
+assert.match(route, /if \(!memberDirectoryIntents\.length\) preserveMissingWeeklyArchives\(previous, next\);/);
 assert.match(route, /registeredCharacterNamesForMember\(member, rosters\)/);
 assert.match(route, /registeredProgressNames\(progressOwner, previous\?\.settings\?\.rosters\)/);
 console.log('Weekly archive member-sync safeguards passed');

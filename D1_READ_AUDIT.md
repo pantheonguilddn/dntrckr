@@ -71,3 +71,6 @@ The application-side cache does not limit reads from unrelated endpoints or othe
 ## Validation scope
 
 Regression tests exercise hydration and final-snapshot cache keys, in-flight coalescing, revision-cursor replay, bounded delta pagination (including split-revision rejection), invalidation, profile read budgets, presence cadence, CPU/loading fail-safes, read-amplification safeguards, linked-roster authorization parity (including foreign-owner denial and ambiguous-match rejection), and the latest intelligence helper. They do not connect to the production Cloudflare account, emulate every edge/cache placement, measure the current production tab count, or verify actual billed D1 Rows Read.
+
+
+R07 note: member-directory intent writes now hold `weeklyArchive` to the committed main-record value for that transaction, avoiding stale/rolling hydrated snapshot deletion checks. This is a record-level preservation guard; it adds no D1 tables, indexes, or queries.

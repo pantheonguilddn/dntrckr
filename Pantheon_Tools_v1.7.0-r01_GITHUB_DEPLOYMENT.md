@@ -2,7 +2,7 @@
 
 ## Package
 
-Use the complete `Pantheon_Tools_v1.7.0-r01_SELF_SERVICE_CHARACTER_REGISTRATION_R06_GITHUB_PACKAGE.zip`. Do not mix files from other packages into it. The HTML, `pantheon-intelligence.js`, `version.json`, and Cloudflare Functions are a matched release set.
+Use the complete `Pantheon_Tools_v1.7.0-r01_SELF_SERVICE_CHARACTER_REGISTRATION_R07_GITHUB_PACKAGE.zip`. Do not mix files from other packages into it. The HTML, `pantheon-intelligence.js`, `version.json`, and Cloudflare Functions are a matched release set.
 
 ## Deploy to the existing project
 
@@ -15,8 +15,8 @@ Use the complete `Pantheon_Tools_v1.7.0-r01_SELF_SERVICE_CHARACTER_REGISTRATION_
 ```json
 {
   "version": "v1.7.0-r01",
-  "build": "1.7.0-r06",
-  "deploymentId": "pt-1.7.0-r06-20261226-0912"
+  "build": "1.7.0-r07",
+  "deploymentId": "pt-1.7.0-r07-20261226-0912"
 }
 ```
 
@@ -66,5 +66,9 @@ A rollback cannot refund rows already read during the current UTC day. Avoid rep
 A regular member's stale full-record snapshot can omit an archive week that is still committed in D1. The API now restores omitted committed weeks before evaluating member authorization; this prevents an accidental whole-week deletion from being rejected as an administrator-only archive removal. Actual pruning/deletion remains administrator-only. The API's character-progress preservation now uses the same registered-character projection as the authorization guard, including a uniquely linked Tracker roster and the safe unique owner-name fallback for stale roster IDs. Other members' archive rows remain unchanged. No D1 schema changes or manual SQL are required.
 
 
-## Self-service character registration (r06)
+## Self-service character registration (r07)
 Members can add and remove characters on their own authenticated Member Roster entry without enabling Admin Mode. The API accepts creation or repair of that member's Tracker roster link only when the old link is blank or stale and the new link resolves to exactly one Tracker roster with the same immutable owner name. A valid existing link cannot be redirected; another member's roster, characters, progress, and weekly analytics remain protected. No D1 schema change or manual SQL is required.
+
+
+## Roster-only archive isolation (r07)
+Self-service Member Roster add/update/remove-character intents now preserve the canonical committed `weeklyArchive` exactly as stored during that transaction. The browser's `/latest` view is intentionally hydrated from a rolling five-week archive window, while the canonical shared record can contain older archive keys. Passing that shorter hydrated view alongside a character-registration edit could otherwise be misread as an attempt to delete archived weeks. Roster edits now cannot modify or prune weekly analytics as a side effect; ordinary owner-scoped analytics/reset saves remain subject to the existing owner checks, and explicit archive pruning remains Admin-View only. No D1 schema change or manual SQL is required.

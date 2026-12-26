@@ -32,6 +32,7 @@ const parse = value => {
 const oldClient = parse('1.7.0-r01');
 const newManifest = parse(manifest.build);
 assert.ok(oldClient && newManifest && newManifest[3] > oldClient[3], 'the already-deployed R01 auto-updater recognizes this package as newer');
+assert.equal(manifest.build, '1.7.0-r07', 'this package increments the internal deployment build');
 assert.match(index, /requestedReloadBuild/, 'reload loop guard is present');
 assert.match(index, /Automatic reload paused to prevent a refresh loop/, 'stale-edge loop guard notice is present');
 

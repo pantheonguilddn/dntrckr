@@ -1,6 +1,6 @@
 import { getRecord, jsonResponse, resolveRecordId, storeRecord } from '../../../_utils/auth.js';
 import { decodePantheonCompactRecord, encodePantheonCompactRecord } from '../../../_utils/compact.js';
-import { preserveMissingWeeklyArchives, registeredCharacterNamesForMember, registrationWriteViolation, repairBootstrapAdminOwnerLinks, resolveDiscordOwnerMember } from '../../../_utils/registration-guard.js';
+import { preserveMissingWeeklyArchives, preserveWeeklyArchiveDuringMemberDirectoryWrite, registeredCharacterNamesForMember, registrationWriteViolation, repairBootstrapAdminOwnerLinks, resolveDiscordOwnerMember } from '../../../_utils/registration-guard.js';
 import { denyNonAdminRevisionJournalAccess } from '../../../_utils/admin-tool-access.js';
 import { bumpCharacterStorageRevision, getCharacterStorageState, isCharacterStorageMigrationBusy, syncCharacterIndexes, syncCharacterStorageSettings } from '../../../_utils/character-storage.js';
 import { invalidateCommunityDirectoryCache } from '../../../_utils/community.js';
@@ -559,7 +559,7 @@ export async function onRequestPut(context) {
           }
           // Even when the IDs happen to match, an older client may hold stale character
           // profiles, Discord links, ordering, colors, or classes. Never let an ordinary
-          // whole-record sync replace the canonical member records. The r06 UI sends an
+          // whole-record sync replace the canonical member records. Current clients send an
           // explicit per-member operation for every supported roster edit above.
           next.settings.memberDirectory = arr(previous?.settings?.memberDirectory);
           next.settings.memberDirectoryUpdatedAt = Number(previous?.settings?.memberDirectoryUpdatedAt) || 0;
@@ -571,10 +571,15 @@ export async function onRequestPut(context) {
           next.settings.characterJobs = obj(previous?.settings?.characterJobs);
         }
         if (!adminOverride) {
-          // Member syncs sometimes arrive from stale browser snapshots. Never interpret
-          // an omitted archived week as a deletion request: restore the committed week
-          // before the authorization guard. Explicit pruning remains Admin-View only.
-          preserveMissingWeeklyArchives(previous, next);
+          // A character-registration edit is a roster-only operation. Do not let the
+          // browser's hydrated/trimmed weeklyArchive snapshot ride along and be
+          // interpreted as archive pruning. Keep the canonical D1 record untouched for
+          // this request; weekly analytics are saved through the normal owner-scoped
+          // Tracker/reset flow, not as a side effect of adding/removing a character.
+          preserveWeeklyArchiveDuringMemberDirectoryWrite(previous, next, memberDirectoryIntents.length > 0);
+          // For ordinary non-roster syncs, still recover any archive weeks omitted by a
+          // stale local snapshot before applying the administrator-only deletion guard.
+          if (!memberDirectoryIntents.length) preserveMissingWeeklyArchives(previous, next);
           const violation = registrationWriteViolation(previous, next, context.data?.session, { enforceForAdmin:true });
           if (violation) return jsonResponse({ error: violation, message: violation }, 403);
           if (!adminOverride) repairBootstrapAdminOwnerLinks(next, context.data?.session);

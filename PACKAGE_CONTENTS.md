@@ -19,8 +19,12 @@ No separate Worker, Cron Trigger, new D1 database, secret, or manual SQL deploym
 - Members may update analytics for characters on their uniquely linked roster; other owners' archived analytics remain protected.
 
 
-## Self-service character registration (r06)
+## Self-service character registration (r07)
 - Members may add/remove characters on their own authenticated Member Roster entry outside Admin Mode.
 - Missing or stale own Tracker roster links may be created/repaired only when the resulting roster is a unique exact owner-name match. A live link cannot be redirected, and duplicate or foreign rosters remain blocked.
 - Added regression coverage for member accounts, the bootstrap admin with Admin Mode off, blank/stale roster-link repair, duplicate IGN rejection, valid-link reassignment rejection, and ambiguous roster rejection.
 - Validation: 25/25 regression test files passed; 32 Worker Function files, the external helper, and 12 inline scripts passed syntax checks.
+
+## R07 roster-save archive isolation
+- Self-service character registration writes preserve the complete canonical weekly archive for that transaction; normal weekly analytics writes retain owner-scoped validation.
+- Deployment build is `1.7.0-r07`; the visible release remains `v1.7.0-r01`.
