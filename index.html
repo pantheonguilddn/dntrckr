@@ -6393,12 +6393,29 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
         function getCurrentOwnerName() {
             return String(getCurrentMemberDirectoryEntry()?.name || ownerCandidateNames()[0] || ownerCandidateNames()[1] || '').trim();
         }
-        function memberRegisteredCharacterNames(member) {
+        function memberRegisteredCharacterNames(member, data = cloudData) {
             if (!member) return new Set();
             const names = [
                 ...(Array.isArray(member.characters) ? member.characters : []),
                 ...(Array.isArray(member.characterProfiles) ? member.characterProfiles.map(profile => profile?.name || profile?.ign || '') : [])
             ];
+            // Keep the ownership/serialization guard aligned with weekly reset targeting.
+            // Older valid registrations may still have characters only on their linked
+            // Tracker roster. Include that roster only when its ID is unique; when no ID
+            // exists, accept only one exact legacy owner-name match.
+            const rosters = normalizeRosters(data?.settings?.rosters);
+            const rosterId = String(member.trackerRosterId || '').trim();
+            let linkedRoster = null;
+            if (rosterId) {
+                const matches = rosters.filter(roster => String(roster?.id || '').trim() === rosterId);
+                if (matches.length === 1) linkedRoster = matches[0];
+            } else {
+                const matches = rosters.filter(roster => identityMatchKey(roster?.name) === identityMatchKey(member.name));
+                if (matches.length === 1) linkedRoster = matches[0];
+            }
+            if (linkedRoster && Array.isArray(linkedRoster.characters)) {
+                names.push(...linkedRoster.characters.map(value => typeof value === 'object' ? (value?.name || value?.ign || '') : value));
+            }
             return new Set(names.map(identityMatchKey).filter(Boolean));
         }
         function getCharacterOwnerMember(charName) {
@@ -6440,7 +6457,7 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
             // Shared settings may be administrator-managed, but character progress and
             // weekly archives are always owner-scoped. Admin View must not bypass this.
             const own = getAuthenticatedMemberDirectoryEntry(candidate);
-            const ownedNames = memberRegisteredCharacterNames(own);
+            const ownedNames = memberRegisteredCharacterNames(own, candidate);
             const safeCells = { ...safeObject(candidate.cells) };
             const remoteCells = safeObject(remote?.cells);
             // Preserve every non-owned character exactly as stored in the cloud. This also
@@ -15103,7 +15120,9 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
 
         const LANDING_PREFERENCE_KEY = 'pantheon-tracker-default-landing-v1';
         const LANDING_OPTIONS = ['overview', 'tracker-personal', 'team-builder', 'card-database', 'member-roster', 'salary'];
-        const PANTHEON_TOOLS_VERSION = 'v1.7.0-r01';
+        const PANTHEON_TOOLS_VERSION = 'v1.7.0-r01'; // User-facing release label; remains R01 for this contingency.
+        const PANTHEON_DEPLOYMENT_BUILD = '1.7.0-r03'; // Monotonic internal build for automatic update detection.
+        const PANTHEON_DEPLOYMENT_ID = 'pt-1.7.0-r03-20261226-0711'; // Unique identity for this exact deployed file set.
         // Recent patch releases are intentionally silent. Keep the welcome/release modal
         // disabled for this build; profile and weekly-report prompts remain independent.
         const WELCOME_RELEASE_MODAL_ENABLED = false;
@@ -15842,7 +15861,11 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
 
 <script id="pantheon-release-auto-refresh">
 (() => {
-  const CURRENT_BUILD = typeof PANTHEON_TOOLS_VERSION === 'string' ? PANTHEON_TOOLS_VERSION.replace(/^v/, '') : ''; // Derive from the single application release marker.
+  // Keep the visible release label independent from the monotonic deployment build.
+  // The previous R01 client understands the numeric build field and will therefore
+  // detect this deployment; this client also verifies the exact deployment identity.
+  const CURRENT_BUILD = typeof PANTHEON_DEPLOYMENT_BUILD === 'string' ? PANTHEON_DEPLOYMENT_BUILD : '';
+  const CURRENT_DEPLOYMENT_ID = typeof PANTHEON_DEPLOYMENT_ID === 'string' ? PANTHEON_DEPLOYMENT_ID : '';
   function parseBuildVersion(value) {
     const match = String(value || '').trim().match(/^v?(\d+)\.(\d+)\.(\d+)(?:-r(\d+))?$/i);
     if (!match) return null;
@@ -15954,6 +15977,11 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
       if (!response.ok) return;
       const data=await response.json();
       const remote=String(data.build||'').trim();
+      const remoteDeploymentId=String(data.deploymentId||'').trim();
+      // The manifest and HTML belong to this exact deployment: do not reload.
+      if (remoteDeploymentId && remoteDeploymentId === CURRENT_DEPLOYMENT_ID) return;
+      // A monotonically increasing build number keeps this check backward-compatible
+      // with already-open R01 clients that do not know about deploymentId yet.
       if (!remote || !isNewerBuild(remote, CURRENT_BUILD)) return;
       if (requestedReloadBuild && compareBuilds(remote, requestedReloadBuild) <= 0) {
         showUpdateNotice('Pantheon '+remote+' is published, but this tab still received an older cached page. Automatic reload paused to prevent a refresh loop. Try one normal refresh shortly.');

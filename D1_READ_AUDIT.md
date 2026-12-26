@@ -52,6 +52,12 @@ The compact, fully hydrated `/latest` response is separately cached for 60 secon
 - Profile GET no longer scans `character_task_cells` to build activity, does not perform DDL, and uses the authenticated session already supplied by middleware. Profile activity/next-focus are computed from the Tracker snapshot already loaded in the tab; same-member profile-extra requests are coalesced and cached in-tab for five minutes.
 - Existing session, task catalogue, reset, and retry controls remain in place.
 
+## Owner-scoped weekly analytics compatibility
+
+The weekly-reset client has a compatibility path for older registrations whose character names remain only in the uniquely linked `settings.rosters` record. The API authorization guard now resolves that same uniquely linked roster (or one unique legacy owner-name match when no roster ID exists) when building the owner's allowed character-name set. The browser ownership and shared-sync sanitizer use the same rule and the candidate record's roster data. Ambiguous roster matches grant no access. This prevents a legitimate weekly reset for a legacy linked character such as `Levikins` from being rejected as another owner's analytics, while changes to characters on other members' rosters remain forbidden.
+
+A targeted regression test verifies that Bio can update analytics for a character on Bio's uniquely linked roster, that another owner's character remains blocked, and that ambiguous legacy roster-name matches fail closed.
+
 ## Activity Insights read-path audit
 
 `pantheon-intelligence.js` is a static browser helper. It operates on the Tracker snapshot and archive data already supplied to the page. It does not call fetch, XMLHttpRequest, WebSocket, IndexedDB, Cache API, D1, or a Cloudflare Function. The weighted scoring, task eligibility, historical outlier diagnostics, and momentum calculations do not add database reads or writes.
@@ -64,4 +70,4 @@ The application-side cache does not limit reads from unrelated endpoints or othe
 
 ## Validation scope
 
-Regression tests exercise hydration and final-snapshot cache keys, in-flight coalescing, revision-cursor replay, bounded delta pagination (including split-revision rejection), invalidation, profile read budgets, presence cadence, CPU/loading fail-safes, read-amplification safeguards, and the latest intelligence helper. They do not connect to the production Cloudflare account, emulate every edge/cache placement, measure the current production tab count, or verify actual billed D1 Rows Read.
+Regression tests exercise hydration and final-snapshot cache keys, in-flight coalescing, revision-cursor replay, bounded delta pagination (including split-revision rejection), invalidation, profile read budgets, presence cadence, CPU/loading fail-safes, read-amplification safeguards, linked-roster authorization parity (including foreign-owner denial and ambiguous-match rejection), and the latest intelligence helper. They do not connect to the production Cloudflare account, emulate every edge/cache placement, measure the current production tab count, or verify actual billed D1 Rows Read.

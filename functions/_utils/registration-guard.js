@@ -186,8 +186,29 @@ function changedMapKeys(before, after, projection) {
   }
   return changed;
 }
-function registrationNames(member) {
-  return new Set([...cleanNames(member?.characters).map(name => name.slice(0, 40)), ...arr(member?.characterProfiles).map(profile => String(profile?.name || profile?.ign || '').trim().slice(0, 40)).filter(Boolean)].map(key));
+function registrationNames(member, rosters = []) {
+  // Match the client reset/ownership resolver: registered characters may be stored
+  // directly on Member Roster, or on that member's explicitly linked legacy Tracker
+  // roster. Only a unique roster link is accepted; ambiguous legacy name matches fail
+  // closed and cannot grant access to another member's characters.
+  const names = new Set([
+    ...cleanNames(member?.characters).map(name => name.slice(0, 40)),
+    ...arr(member?.characterProfiles).map(profile => String(profile?.name || profile?.ign || '').trim().slice(0, 40)).filter(Boolean)
+  ].map(key).filter(Boolean));
+  const rosterId = String(member?.trackerRosterId || '').trim();
+  let linkedRoster = null;
+  if (rosterId) {
+    const matches = arr(rosters).filter(roster => String(roster?.id || '').trim() === rosterId);
+    if (matches.length === 1) linkedRoster = matches[0];
+  } else {
+    const matches = arr(rosters).filter(roster => key(roster?.name) === key(member?.name));
+    if (matches.length === 1) linkedRoster = matches[0];
+  }
+  for (const name of cleanNames(linkedRoster?.characters)) {
+    const normalized = key(name.slice(0, 40));
+    if (normalized) names.add(normalized);
+  }
+  return names;
 }
 
 /**
@@ -254,6 +275,8 @@ export function registrationWriteViolation(previousRecord, nextRecord, session, 
 
   const beforeMembers = arr(before.memberDirectory);
   const afterMembers = arr(after.memberDirectory);
+  const beforeRosters = arr(before.rosters);
+  const afterRosters = arr(after.rosters);
   const candidates = resolveOwnerCandidates(session, beforeMembers);
   if (!candidates.length) return 'Your Discord identity matches more than one Member Roster owner. Ask an administrator to resolve the duplicate names.';
   const seenOwnerNames = new Map();
@@ -321,7 +344,7 @@ export function registrationWriteViolation(previousRecord, nextRecord, session, 
   const ownership = new Map();
   for (const member of afterMembers) {
     const memberId = String(member?.id || key(member?.name));
-    for (const name of registrationNames(member)) {
+    for (const name of registrationNames(member, afterRosters)) {
       if (ownership.has(name) && ownership.get(name) !== memberId) return `The IGN "${name}" is already assigned to another member.`;
       ownership.set(name, memberId);
     }
@@ -349,8 +372,6 @@ export function registrationWriteViolation(previousRecord, nextRecord, session, 
       return 'You can confirm only your own Discord identity. Ask an administrator to resolve the member account mapping.';
     }
   }
-  const beforeRosters = arr(before.rosters);
-  const afterRosters = arr(after.rosters);
   if (afterMasterVersion >= 1) {
     const linkedRosterIds = new Set();
     for (const roster of afterRosters) {
@@ -385,7 +406,8 @@ export function registrationWriteViolation(previousRecord, nextRecord, session, 
   }
 
   const allowedCharacterNames = new Set();
-  for (const member of [...beforeOwnedMembers, ...afterOwnedMembers]) for (const name of registrationNames(member)) allowedCharacterNames.add(name);
+  for (const member of beforeOwnedMembers) for (const name of registrationNames(member, beforeRosters)) allowedCharacterNames.add(name);
+  for (const member of afterOwnedMembers) for (const name of registrationNames(member, afterRosters)) allowedCharacterNames.add(name);
 
   // Universal View is read-only for characters that do not belong to the caller.
   // Enforce this against the full shared record at the API boundary as well as in the UI,

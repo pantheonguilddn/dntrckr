@@ -14,9 +14,11 @@ This is an R01-derived fallback package for the existing Pantheon Tools Cloudfla
 - **Profile and directory reads:** Member profile GET no longer scans `character_task_cells` or creates schema objects. Activity and next-focus summaries are calculated from the already-hydrated Tracker data in the browser. Profile extras are cached in-tab for five minutes and same-member requests are coalesced. The minimal community directory edge cache is five minutes.
 - **Other read controls:** Main Tracker status cache is 30 seconds, presence list cache is five minutes, presence heartbeat/list cadence is five minutes, and the existing change-feed/session/reset caches and retry guards remain in place.
 
+- **Weekly analytics ownership parity:** Client reset targeting and the server authorization guard now agree on characters stored in a uniquely linked legacy Tracker roster. Bio can save weekly analytics for Levikins when that is Bio's linked roster character; other members' characters remain blocked, and ambiguous legacy roster matches do not grant access.
+
 ## Compatibility and data safety
 
-- `version.json`, the HTML title, and the application marker all remain `1.7.0-r01` / `v1.7.0-r01` so this can serve as a same-version fallback.
+- The user-facing `version.json` release, HTML title, and application marker remain `v1.7.0-r01`. The internal auto-update build is `1.7.0-r03`, with unique deployment ID `pt-1.7.0-r03-20261226-0711`. An already-open R01 page recognizes the higher internal build and updates without changing the visible release label.
 - `schema.sql` is retained unchanged from the R01 package. The added full-invalidation revision uses the existing storage metadata/change-journal tables; it does not add a migration or require manual SQL.
 - Existing D1 rows, Tracker records, owner links, sessions, OAuth configuration, and browser storage are retained.
 - There are no `DROP TABLE`, `DROP INDEX`, data resets, or bulk backfills.
@@ -24,6 +26,6 @@ This is an R01-derived fallback package for the existing Pantheon Tools Cloudfla
 
 ## Validation scope
 
-Local regression tests (including bounded pagination and CPU/loading fail-safe cases), JavaScript syntax checks for all Functions and HTML inline scripts, version consistency, and ZIP integrity are run for this package. These checks do not connect to the production D1 account, Discord OAuth, or Cloudflare edge network and therefore cannot prove the account-level CPU quota will never be reached. The fixes target the identified high-cost snapshot, delta, and startup paths; other Functions, global traffic, edge-cache misses, and external causes can still consume CPU.
+Local regression tests (including linked-roster ownership parity, bounded pagination, and CPU/loading fail-safe cases), JavaScript syntax checks for all Functions and HTML inline scripts, version consistency, and ZIP integrity are run for this package. These checks do not connect to the production D1 account, Discord OAuth, or Cloudflare edge network and therefore cannot prove the account-level CPU quota will never be reached. The fixes target the identified high-cost snapshot, delta, and startup paths; other Functions, global traffic, edge-cache misses, and external causes can still consume CPU.
 
 Cloudflare Cache API entries are data-centre-local, not a single globally shared cache. A cold cache in another data centre can still query D1. This package substantially reduces repeated same-location full hydration/profile/presence scans, but it cannot promise that usage will never reach the daily allowance under every traffic pattern.

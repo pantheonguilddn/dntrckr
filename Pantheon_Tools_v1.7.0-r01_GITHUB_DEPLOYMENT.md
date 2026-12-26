@@ -2,24 +2,25 @@
 
 ## Package
 
-Use the complete `Pantheon_Tools_v1.7.0-r01_ROSTER_CACHE_FIX_GITHUB_PACKAGE.zip`. Do not mix selected files from r02/r03 into it. The HTML, `pantheon-intelligence.js`, `version.json`, and Cloudflare Functions are a matched release set.
+Use the complete `Pantheon_Tools_v1.7.0-r01_OWNERSHIP_SYNC_FIX_GITHUB_PACKAGE.zip`. Do not mix files from other packages into it. The HTML, `pantheon-intelligence.js`, `version.json`, and Cloudflare Functions are a matched release set.
 
 ## Deploy to the existing project
 
 1. Extract the ZIP. The extracted root should directly contain `index.html`, `admin.html`, `functions/`, `pantheon-intelligence.js`, `_headers`, `version.json`, `schema.sql`, and the existing static assets.
 2. Replace the matching application files in the existing `pantheonguilddn/dntrckr` working copy / configured production branch. Preserve `.git` and any repository-only files not included in the package.
 3. Deploy using the existing Cloudflare Pages Git-connected workflow. Do not create a new Pages project or point production at a new branch.
-4. Wait until the Pages production deployment reports success, then perform one hard refresh (`Ctrl+F5`). This is a same-version R01 fallback, so the in-app version checker will not see it as a newer build.
+4. Wait until the Pages production deployment reports success. Existing R01 tabs should detect the newer internal deployment build within the normal version-check interval, confirm pending edits, and reload automatically. A manual `Ctrl+F5` is only a fallback if the page remains open on the previous build.
 5. Verify `https://dntrckr.pages.dev/version.json` reports:
 
 ```json
 {
-  "build": "1.7.0-r01",
-  "version": "v1.7.0-r01"
+  "version": "v1.7.0-r01",
+  "build": "1.7.0-r03",
+  "deploymentId": "pt-1.7.0-r03-20261226-0711"
 }
 ```
 
-Also confirm the page title is `Pantheon Tools v1.7.0-r01`.
+Also confirm the page title remains `Pantheon Tools v1.7.0-r01`. The version is the user-facing release label; the build and deployment ID identify the deployed file set for auto-refresh.
 
 ## Preserve production configuration
 
@@ -28,6 +29,10 @@ Also confirm the page title is `Pantheon Tools v1.7.0-r01`.
 - Keep Discord OAuth client ID/secret, bootstrap-admin settings, and all existing environment variables.
 - Do not clear local storage, delete sessions, reset D1, remove the main Tracker record, run destructive SQL, or create a separate Worker/Cron Trigger.
 - `schema.sql` is included as a reference only; this package requires no manual SQL step.
+
+## Weekly analytics ownership safeguard
+
+The client and server now use the same ownership rule for characters held by the signed-in Member Roster entry and its uniquely linked Tracker roster. This repairs false 403s during weekly analytics saves for valid legacy roster-only characters. The server still rejects edits to other members' characters and fails closed when a legacy roster-name match is ambiguous. No D1 schema change or manual SQL is needed.
 
 ## CPU and loading-state safeguards
 
