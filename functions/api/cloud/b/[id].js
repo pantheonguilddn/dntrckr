@@ -1,6 +1,6 @@
 import { getRecord, jsonResponse, resolveRecordId, storeRecord } from '../../../_utils/auth.js';
 import { decodePantheonCompactRecord, encodePantheonCompactRecord } from '../../../_utils/compact.js';
-import { registrationWriteViolation, repairBootstrapAdminOwnerLinks, resolveDiscordOwnerMember } from '../../../_utils/registration-guard.js';
+import { preserveMissingWeeklyArchives, registeredCharacterNamesForMember, registrationWriteViolation, repairBootstrapAdminOwnerLinks, resolveDiscordOwnerMember } from '../../../_utils/registration-guard.js';
 import { denyNonAdminRevisionJournalAccess } from '../../../_utils/admin-tool-access.js';
 import { bumpCharacterStorageRevision, getCharacterStorageState, isCharacterStorageMigrationBusy, syncCharacterIndexes, syncCharacterStorageSettings } from '../../../_utils/character-storage.js';
 import { invalidateCommunityDirectoryCache } from '../../../_utils/community.js';
@@ -42,17 +42,17 @@ function mergeCellRecords(currentCells, incomingCells) {
 }
 
 const progressOwnerKey = value => String(value || '').normalize('NFKC').trim().toLocaleLowerCase();
-function registeredProgressNames(member) {
-  return new Set([
-    ...arr(member?.characters).map(value => typeof value === 'object' ? (value?.name || value?.ign || '') : value),
-    ...arr(member?.characterProfiles).map(profile => profile?.name || profile?.ign || '')
-  ].map(progressOwnerKey).filter(Boolean));
+function registeredProgressNames(member, rosters = []) {
+  // Reuse the exact server-side ownership projection used by the authorization guard.
+  // This includes characters stored on a uniquely linked legacy Tracker roster and
+  // safe recovery from a stale roster ID; ambiguous name matches still fail closed.
+  return registeredCharacterNamesForMember(member, rosters);
 }
 function preserveForeignCharacterProgress(previous, next, session) {
   // Admin tools may still update shared configuration, but no role may use a
   // whole-record PUT to replace another member's character progress.
   const owner = resolveDiscordOwnerMember(session, arr(previous?.settings?.memberDirectory));
-  const ownedNames = registeredProgressNames(owner);
+  const ownedNames = registeredProgressNames(owner, previous?.settings?.rosters);
   const previousCells = obj(previous?.cells), incomingCells = obj(next?.cells), safeCells = {};
   for (const name of new Set([...Object.keys(previousCells), ...Object.keys(incomingCells)])) {
     const source = ownedNames.has(progressOwnerKey(name))
@@ -440,7 +440,7 @@ export async function onRequestPut(context) {
         const incomingCells = obj(next.cells);
         const cellWriteIntents = separateCharacterStorage ? [] : (Array.isArray(incomingRecord?.cellWriteIntents) ? incomingRecord.cellWriteIntents.slice(0, 5000) : []);
         const progressOwner = resolveDiscordOwnerMember(context.data?.session, arr(previous?.settings?.memberDirectory));
-        const progressOwnerNames = registeredProgressNames(progressOwner);
+        const progressOwnerNames = registeredProgressNames(progressOwner, previous?.settings?.rosters);
         const foreignCellIntent = cellWriteIntents.find(rawIntent => !progressOwnerNames.has(progressOwnerKey(obj(rawIntent).charName)));
         if (foreignCellIntent) {
           return jsonResponse({ code:'CHARACTER_OWNER_MISMATCH', message:'Character progress can only be changed by its registered owner. Administrator status does not grant checkbox-editing access.' },403);
@@ -571,6 +571,10 @@ export async function onRequestPut(context) {
           next.settings.characterJobs = obj(previous?.settings?.characterJobs);
         }
         if (!adminOverride) {
+          // Member syncs sometimes arrive from stale browser snapshots. Never interpret
+          // an omitted archived week as a deletion request: restore the committed week
+          // before the authorization guard. Explicit pruning remains Admin-View only.
+          preserveMissingWeeklyArchives(previous, next);
           const violation = registrationWriteViolation(previous, next, context.data?.session, { enforceForAdmin:true });
           if (violation) return jsonResponse({ error: violation, message: violation }, 403);
           if (!adminOverride) repairBootstrapAdminOwnerLinks(next, context.data?.session);

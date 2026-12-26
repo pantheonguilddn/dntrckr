@@ -186,7 +186,7 @@ function changedMapKeys(before, after, projection) {
   }
   return changed;
 }
-function registrationNames(member, rosters = []) {
+export function registeredCharacterNamesForMember(member, rosters = []) {
   // Match the client reset/ownership resolver: registered characters may be stored
   // directly on Member Roster, or on that member's explicitly linked legacy Tracker
   // roster. Only a unique roster link is accepted; ambiguous legacy name matches fail
@@ -213,6 +213,27 @@ function registrationNames(member, rosters = []) {
     if (normalized) names.add(normalized);
   }
   return names;
+}
+
+/**
+ * A regular member's whole-record sync may be based on an older local snapshot that does
+ * not contain every archived week currently committed in D1. Restore any omitted week
+ * before authorization checks. This is not permission to delete history: administrator
+ * archive pruning remains available only through an explicit Admin View write.
+ */
+export function preserveMissingWeeklyArchives(previousRecord, nextRecord) {
+  if (!nextRecord || typeof nextRecord !== 'object') return 0;
+  const previousArchive = obj(previousRecord?.weeklyArchive);
+  const incomingArchive = { ...obj(nextRecord.weeklyArchive) };
+  let restored = 0;
+  for (const [weekKey, week] of Object.entries(previousArchive)) {
+    if (!Object.prototype.hasOwnProperty.call(incomingArchive, weekKey)) {
+      incomingArchive[weekKey] = week;
+      restored++;
+    }
+  }
+  nextRecord.weeklyArchive = incomingArchive;
+  return restored;
 }
 
 /**
@@ -348,7 +369,7 @@ export function registrationWriteViolation(previousRecord, nextRecord, session, 
   const ownership = new Map();
   for (const member of afterMembers) {
     const memberId = String(member?.id || key(member?.name));
-    for (const name of registrationNames(member, afterRosters)) {
+    for (const name of registeredCharacterNamesForMember(member, afterRosters)) {
       if (ownership.has(name) && ownership.get(name) !== memberId) return `The IGN "${name}" is already assigned to another member.`;
       ownership.set(name, memberId);
     }
@@ -410,8 +431,8 @@ export function registrationWriteViolation(previousRecord, nextRecord, session, 
   }
 
   const allowedCharacterNames = new Set();
-  for (const member of beforeOwnedMembers) for (const name of registrationNames(member, beforeRosters)) allowedCharacterNames.add(name);
-  for (const member of afterOwnedMembers) for (const name of registrationNames(member, afterRosters)) allowedCharacterNames.add(name);
+  for (const member of beforeOwnedMembers) for (const name of registeredCharacterNamesForMember(member, beforeRosters)) allowedCharacterNames.add(name);
+  for (const member of afterOwnedMembers) for (const name of registeredCharacterNamesForMember(member, afterRosters)) allowedCharacterNames.add(name);
 
   // Universal View is read-only for characters that do not belong to the caller.
   // Enforce this against the full shared record at the API boundary as well as in the UI,

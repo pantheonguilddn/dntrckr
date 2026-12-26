@@ -2,7 +2,7 @@
 
 ## Package
 
-Use the complete `Pantheon_Tools_v1.7.0-r01_OWNERSHIP_SYNC_FIX_R04_GITHUB_PACKAGE.zip`. Do not mix files from other packages into it. The HTML, `pantheon-intelligence.js`, `version.json`, and Cloudflare Functions are a matched release set.
+Use the complete `Pantheon_Tools_v1.7.0-r01_WEEKLY_ARCHIVE_SYNC_FIX_R05_GITHUB_PACKAGE.zip`. Do not mix files from other packages into it. The HTML, `pantheon-intelligence.js`, `version.json`, and Cloudflare Functions are a matched release set.
 
 ## Deploy to the existing project
 
@@ -15,8 +15,8 @@ Use the complete `Pantheon_Tools_v1.7.0-r01_OWNERSHIP_SYNC_FIX_R04_GITHUB_PACKAG
 ```json
 {
   "version": "v1.7.0-r01",
-  "build": "1.7.0-r04",
-  "deploymentId": "pt-1.7.0-r04-20261226-0730"
+  "build": "1.7.0-r05",
+  "deploymentId": "pt-1.7.0-r05-20261226-0731"
 }
 ```
 
@@ -60,3 +60,7 @@ A rollback cannot refund rows already read during the current UTC day. Avoid rep
 - Confirm another member's progress remains read-only in Admin/View As.
 - Open Guild Presence from the left rail, close it using ×, then reopen it from the same rail button.
 - Confirm Activity Insights renders and Member Profile / Tracker preview remain available.
+
+
+## Weekly archive sync correction (r05)
+A regular member's stale full-record snapshot can omit an archive week that is still committed in D1. The API now restores omitted committed weeks before evaluating member authorization; this prevents an accidental whole-week deletion from being rejected as an administrator-only archive removal. Actual pruning/deletion remains administrator-only. The API's character-progress preservation now uses the same registered-character projection as the authorization guard, including a uniquely linked Tracker roster and the safe unique owner-name fallback for stale roster IDs. Other members' archive rows remain unchanged. No D1 schema changes or manual SQL are required.

@@ -11,3 +11,9 @@
 No separate Worker, Cron Trigger, new D1 database, secret, or manual SQL deployment is required.
 
 - `version.json` separates the visible R01 release (`version`) from the monotonic auto-update build (`build`) and unique deployment identity (`deploymentId`). Existing R01 clients detect the bumped build and automatically reload after pending edits are confirmed.
+
+
+## Weekly archive sync hardening (r05)
+- Member whole-record sync restores any archived week omitted from a stale local snapshot before ownership validation. This prevents a stale client's incomplete archive from being interpreted as a privileged deletion. Actual archive pruning remains administrator-only.
+- Server progress-preservation now shares the same linked-roster character resolver as authorization, including the unique exact-name fallback for a stale roster ID.
+- Members may update analytics for characters on their uniquely linked roster; other owners' archived analytics remain protected.
