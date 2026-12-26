@@ -14,11 +14,11 @@ This is an R01-derived fallback package for the existing Pantheon Tools Cloudfla
 - **Profile and directory reads:** Member profile GET no longer scans `character_task_cells` or creates schema objects. Activity and next-focus summaries are calculated from the already-hydrated Tracker data in the browser. Profile extras are cached in-tab for five minutes and same-member requests are coalesced. The minimal community directory edge cache is five minutes.
 - **Other read controls:** Main Tracker status cache is 30 seconds, presence list cache is five minutes, presence heartbeat/list cadence is five minutes, and the existing change-feed/session/reset caches and retry guards remain in place.
 
-- **Weekly analytics ownership parity:** Client reset targeting and the server authorization guard now agree on characters stored in a uniquely linked legacy Tracker roster. Bio can save weekly analytics for Levikins when that is Bio's linked roster character; other members' characters remain blocked, and ambiguous legacy roster matches do not grant access.
+- **Weekly analytics ownership parity:** Client reset targeting and the server authorization guard now use one shared rule for linked Tracker rosters. If a stored Tracker roster ID is missing or stale, the client and server recover through one exact, unique match to the Member Roster owner name. Ambiguous matches remain blocked; another member's characters remain protected.
 
 ## Compatibility and data safety
 
-- The user-facing `version.json` release, HTML title, and application marker remain `v1.7.0-r01`. The internal auto-update build is `1.7.0-r03`, with unique deployment ID `pt-1.7.0-r03-20261226-0711`. An already-open R01 page recognizes the higher internal build and updates without changing the visible release label.
+- The user-facing `version.json` release, HTML title, and application marker remain `v1.7.0-r01`. The internal auto-update build is `1.7.0-r04`, with unique deployment ID `pt-1.7.0-r04-20261226-0730`. An already-open R01 page recognizes the higher internal build and updates without changing the visible release label.
 - `schema.sql` is retained unchanged from the R01 package. The added full-invalidation revision uses the existing storage metadata/change-journal tables; it does not add a migration or require manual SQL.
 - Existing D1 rows, Tracker records, owner links, sessions, OAuth configuration, and browser storage are retained.
 - There are no `DROP TABLE`, `DROP INDEX`, data resets, or bulk backfills.

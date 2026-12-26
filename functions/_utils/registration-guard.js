@@ -198,11 +198,15 @@ function registrationNames(member, rosters = []) {
   const rosterId = String(member?.trackerRosterId || '').trim();
   let linkedRoster = null;
   if (rosterId) {
-    const matches = arr(rosters).filter(roster => String(roster?.id || '').trim() === rosterId);
-    if (matches.length === 1) linkedRoster = matches[0];
-  } else {
-    const matches = arr(rosters).filter(roster => key(roster?.name) === key(member?.name));
-    if (matches.length === 1) linkedRoster = matches[0];
+    const idMatches = arr(rosters).filter(roster => String(roster?.id || '').trim() === rosterId);
+    if (idMatches.length === 1) linkedRoster = idMatches[0];
+  }
+  // Some older member records retained a roster ID after the corresponding roster was
+  // recreated with a new ID. A unique exact owner-name match is a safe recovery path;
+  // ambiguous names remain unlinked and cannot grant ownership to another account.
+  if (!linkedRoster) {
+    const nameMatches = arr(rosters).filter(roster => key(roster?.name) === key(member?.name));
+    if (nameMatches.length === 1) linkedRoster = nameMatches[0];
   }
   for (const name of cleanNames(linkedRoster?.characters)) {
     const normalized = key(name.slice(0, 40));

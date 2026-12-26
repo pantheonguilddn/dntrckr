@@ -54,9 +54,9 @@ The compact, fully hydrated `/latest` response is separately cached for 60 secon
 
 ## Owner-scoped weekly analytics compatibility
 
-The weekly-reset client has a compatibility path for older registrations whose character names remain only in the uniquely linked `settings.rosters` record. The API authorization guard now resolves that same uniquely linked roster (or one unique legacy owner-name match when no roster ID exists) when building the owner's allowed character-name set. The browser ownership and shared-sync sanitizer use the same rule and the candidate record's roster data. Ambiguous roster matches grant no access. This prevents a legitimate weekly reset for a legacy linked character such as `Levikins` from being rejected as another owner's analytics, while changes to characters on other members' rosters remain forbidden.
+The weekly-reset client has a compatibility path for older registrations whose character names remain only in `settings.rosters`. The client and API now resolve the same roster: a unique ID match is preferred; when the ID is absent or no longer resolves, one exact and unique owner-name match may recover the link. The browser ownership sanitizer and reset target selector use this same resolver. Ambiguous name matches grant no access. This covers legacy records with stale, non-empty `trackerRosterId` values while continuing to reject changes to another owner's analytics.
 
-A targeted regression test verifies that Bio can update analytics for a character on Bio's uniquely linked roster, that another owner's character remains blocked, and that ambiguous legacy roster-name matches fail closed.
+A targeted regression test verifies direct ID linking, missing-ID and stale-ID recovery through one exact owner-name match, denial of another owner's character, and fail-closed behavior for ambiguous owner-name matches.
 
 ## Activity Insights read-path audit
 

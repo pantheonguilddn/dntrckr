@@ -2,7 +2,7 @@
 
 ## Package
 
-Use the complete `Pantheon_Tools_v1.7.0-r01_OWNERSHIP_SYNC_FIX_GITHUB_PACKAGE.zip`. Do not mix files from other packages into it. The HTML, `pantheon-intelligence.js`, `version.json`, and Cloudflare Functions are a matched release set.
+Use the complete `Pantheon_Tools_v1.7.0-r01_OWNERSHIP_SYNC_FIX_R04_GITHUB_PACKAGE.zip`. Do not mix files from other packages into it. The HTML, `pantheon-intelligence.js`, `version.json`, and Cloudflare Functions are a matched release set.
 
 ## Deploy to the existing project
 
@@ -15,8 +15,8 @@ Use the complete `Pantheon_Tools_v1.7.0-r01_OWNERSHIP_SYNC_FIX_GITHUB_PACKAGE.zi
 ```json
 {
   "version": "v1.7.0-r01",
-  "build": "1.7.0-r03",
-  "deploymentId": "pt-1.7.0-r03-20261226-0711"
+  "build": "1.7.0-r04",
+  "deploymentId": "pt-1.7.0-r04-20261226-0730"
 }
 ```
 
@@ -32,7 +32,7 @@ Also confirm the page title remains `Pantheon Tools v1.7.0-r01`. The version is 
 
 ## Weekly analytics ownership safeguard
 
-The client and server now use the same ownership rule for characters held by the signed-in Member Roster entry and its uniquely linked Tracker roster. This repairs false 403s during weekly analytics saves for valid legacy roster-only characters. The server still rejects edits to other members' characters and fails closed when a legacy roster-name match is ambiguous. No D1 schema change or manual SQL is needed.
+The client and server now use the same ownership rule for characters held by the signed-in Member Roster entry and its Tracker roster. A valid unique roster-ID match is preferred; if the ID is missing or stale, the resolver recovers only through one exact, unique owner-name match. Ambiguous matches remain blocked, and other members' characters remain protected. No D1 schema change or manual SQL is needed.
 
 ## CPU and loading-state safeguards
 

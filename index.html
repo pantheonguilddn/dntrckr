@@ -6393,26 +6393,28 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
         function getCurrentOwnerName() {
             return String(getCurrentMemberDirectoryEntry()?.name || ownerCandidateNames()[0] || ownerCandidateNames()[1] || '').trim();
         }
+        function resolveMemberTrackerRoster(member, data = cloudData) {
+            if (!member) return null;
+            const rosters = normalizeRosters(data?.settings?.rosters);
+            const rosterId = String(member.trackerRosterId || '').trim();
+            if (rosterId) {
+                const idMatches = rosters.filter(roster => String(roster.id || '').trim() === rosterId);
+                if (idMatches.length === 1) return idMatches[0];
+            }
+            // Recover a stale/missing Tracker roster ID only through one exact owner-name
+            // match. Never guess when multiple legacy rosters share that name.
+            const nameMatches = rosters.filter(roster => identityMatchKey(roster.name) === identityMatchKey(member.name));
+            return nameMatches.length === 1 ? nameMatches[0] : null;
+        }
         function memberRegisteredCharacterNames(member, data = cloudData) {
             if (!member) return new Set();
             const names = [
                 ...(Array.isArray(member.characters) ? member.characters : []),
                 ...(Array.isArray(member.characterProfiles) ? member.characterProfiles.map(profile => profile?.name || profile?.ign || '') : [])
             ];
-            // Keep the ownership/serialization guard aligned with weekly reset targeting.
-            // Older valid registrations may still have characters only on their linked
-            // Tracker roster. Include that roster only when its ID is unique; when no ID
-            // exists, accept only one exact legacy owner-name match.
-            const rosters = normalizeRosters(data?.settings?.rosters);
-            const rosterId = String(member.trackerRosterId || '').trim();
-            let linkedRoster = null;
-            if (rosterId) {
-                const matches = rosters.filter(roster => String(roster?.id || '').trim() === rosterId);
-                if (matches.length === 1) linkedRoster = matches[0];
-            } else {
-                const matches = rosters.filter(roster => identityMatchKey(roster?.name) === identityMatchKey(member.name));
-                if (matches.length === 1) linkedRoster = matches[0];
-            }
+            // Keep ownership serialization aligned with reset targeting, including recovery
+            // from a stale non-empty trackerRosterId when one exact owner-name roster exists.
+            const linkedRoster = resolveMemberTrackerRoster(member, data);
             if (linkedRoster && Array.isArray(linkedRoster.characters)) {
                 names.push(...linkedRoster.characters.map(value => typeof value === 'object' ? (value?.name || value?.ign || '') : value));
             }
@@ -6441,15 +6443,7 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
                 ...(Array.isArray(member.characters) ? member.characters.map(value => typeof value === 'object' ? (value?.name || value?.ign || '') : value) : []),
                 ...(Array.isArray(member.characterProfiles) ? member.characterProfiles.map(profile => profile?.name || profile?.ign || '') : [])
             ];
-            const rosters = normalizeRosters(cloudData.settings?.rosters);
-            const rosterId = String(member.trackerRosterId || '').trim();
-            let linkedRoster = rosterId ? (rosters.find(roster => roster.id === rosterId) || null) : null;
-            if (!rosterId) {
-                const legacyMatches = rosters.filter(roster => identityMatchKey(roster.name) === identityMatchKey(member.name));
-                // An unlinked legacy roster is safe to use only when the name resolves
-                // uniquely. Ambiguity means no reset, never a guess at another member.
-                if (legacyMatches.length === 1) linkedRoster = legacyMatches[0];
-            }
+            const linkedRoster = resolveMemberTrackerRoster(member, cloudData);
             if (linkedRoster && Array.isArray(linkedRoster.characters)) names.push(...linkedRoster.characters);
             return [...new Set(names.map(value => String(value || '').trim()).filter(Boolean))];
         }
@@ -15121,8 +15115,8 @@ button,input,select,textarea{font:inherit}button:focus-visible,input:focus-visib
         const LANDING_PREFERENCE_KEY = 'pantheon-tracker-default-landing-v1';
         const LANDING_OPTIONS = ['overview', 'tracker-personal', 'team-builder', 'card-database', 'member-roster', 'salary'];
         const PANTHEON_TOOLS_VERSION = 'v1.7.0-r01'; // User-facing release label; remains R01 for this contingency.
-        const PANTHEON_DEPLOYMENT_BUILD = '1.7.0-r03'; // Monotonic internal build for automatic update detection.
-        const PANTHEON_DEPLOYMENT_ID = 'pt-1.7.0-r03-20261226-0711'; // Unique identity for this exact deployed file set.
+        const PANTHEON_DEPLOYMENT_BUILD = '1.7.0-r04'; // Monotonic internal build for automatic update detection.
+        const PANTHEON_DEPLOYMENT_ID = 'pt-1.7.0-r04-20261226-0730'; // Unique identity for this exact deployed file set.
         // Recent patch releases are intentionally silent. Keep the welcome/release modal
         // disabled for this build; profile and weekly-report prompts remain independent.
         const WELCOME_RELEASE_MODAL_ENABLED = false;

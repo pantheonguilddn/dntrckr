@@ -87,6 +87,28 @@ assert.equal(
   'unique legacy owner-name roster fallback remains supported'
 );
 
+const staleRosterId = makeRecords({ bioRosterId: 'recreated-bio-roster', bioRosterName: 'Bio' });
+staleRosterId.settings.memberDirectory[0].trackerRosterId = 'deleted-old-bio-roster';
+staleRosterId.settings.memberRosterMasterVersion = 0;
+const staleRosterIdNext = structuredClone(staleRosterId);
+staleRosterIdNext.weeklyArchive['week-previous'].rates.Levikins = 62;
+assert.equal(
+  registrationWriteViolation(staleRosterId, staleRosterIdNext, session, { enforceForAdmin: true }),
+  '',
+  'a stale non-empty Tracker roster ID recovers through one exact owner-name match'
+);
+
+const ambiguousStaleRosterId = makeRecords({ bioRosterId: 'recreated-bio-roster', bioRosterName: 'Bio', duplicateLegacyBioRosters: true });
+ambiguousStaleRosterId.settings.memberDirectory[0].trackerRosterId = 'deleted-old-bio-roster';
+ambiguousStaleRosterId.settings.memberRosterMasterVersion = 0;
+const ambiguousStaleRosterIdNext = structuredClone(ambiguousStaleRosterId);
+ambiguousStaleRosterIdNext.weeklyArchive['week-previous'].rates.AmbiguousChar = 71;
+assert.match(
+  registrationWriteViolation(ambiguousStaleRosterId, ambiguousStaleRosterIdNext, session, { enforceForAdmin: true }),
+  /Members cannot change weekly analytics for another character: "AmbiguousChar"/,
+  'stale IDs never fall back to an ambiguous owner-name match'
+);
+
 const ambiguousLegacy = makeRecords({ bioRosterId: '', bioRosterName: 'Bio', duplicateLegacyBioRosters: true });
 ambiguousLegacy.settings.memberDirectory[0].trackerRosterId = '';
 ambiguousLegacy.settings.memberRosterMasterVersion = 0;
@@ -99,6 +121,9 @@ assert.match(
   'ambiguous legacy roster name matches never grant ownership'
 );
 
+assert.match(index, /function resolveMemberTrackerRoster\(member, data = cloudData\)/, 'client has a shared unique roster resolver');
+assert.match(index, /return nameMatches.length === 1 \? nameMatches\[0\] : null;/, 'client recovers a stale ID only through one exact owner-name match');
+assert.match(index, /const linkedRoster = resolveMemberTrackerRoster\(member, cloudData\);/, 'weekly reset uses the same roster resolver as ownership sanitization');
 assert.match(index, /function memberRegisteredCharacterNames\(member, data = cloudData\)/, 'client ownership resolver accepts the same record used during sync');
 assert.match(index, /const ownedNames = memberRegisteredCharacterNames\(own, candidate\)/, 'full-record sync uses linked-roster ownership from the candidate record');
 console.log('Linked legacy Tracker roster ownership guard tests passed');

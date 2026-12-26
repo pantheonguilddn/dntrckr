@@ -1,7 +1,7 @@
 # Package contents — Pantheon Tools 1.7.0-r01 contingency
 
 - `index.html`, `admin.html`, `pantheon-intelligence.js`, `version.json`: matched Cloudflare Pages frontend and static Insights helper.
-- `functions/`: Pages Function APIs, authentication, owner-scoped character storage, incremental sync, and targeted read-containment and CPU-bounding changes, including cached full snapshots and paginated deltas, plus matching client/server ownership rules for characters present only in a uniquely linked legacy Tracker roster.
+- `functions/`: Pages Function APIs, authentication, owner-scoped character storage, incremental sync, and targeted read-containment and CPU-bounding changes, including cached full snapshots and paginated deltas, plus matching client/server ownership rules for legacy Tracker roster characters, including recovery from stale non-empty roster IDs only when one exact owner-name match exists.
 - `schema.sql`: unchanged R01 schema reference; no manual migration is required.
 - `_headers` and the existing logos/banner assets: retained Pages configuration and static assets.
 - `D1_READ_AUDIT.md`: read-amplification and CPU-path findings, cache design, bounded delta pagination, loading-state safeguards, invalidation/cursor safety, and remaining limitations.
