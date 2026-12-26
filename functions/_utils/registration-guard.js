@@ -136,6 +136,42 @@ function resolveOwnerCandidates(session, existingMembers) {
 }
 
 /**
+ * Members may establish or repair the Tracker roster link that belongs to their own
+ * Member Roster entry as part of a self-service character add/remove. Only allow a link
+ * change when the old ID is missing/stale and the new ID resolves to exactly one roster
+ * carrying the same immutable owner name. A live old link or a roster belonging to a
+ * different owner can never be reassigned by this path.
+ */
+function isSafeSelfServiceRosterLinkRepair(change, beforeMembers, beforeRosters, afterRosters) {
+  const oldMember = change?.oldMember, newMember = change?.newMember;
+  if (!oldMember || !newMember) return false;
+  if (key(oldMember.name) !== key(newMember.name)) return false;
+  const oldId = String(oldMember.trackerRosterId || '').trim();
+  const newId = String(newMember.trackerRosterId || '').trim();
+  if (!newId || oldId === newId) return false;
+
+  // Never move a roster link that still resolves in the committed record.
+  if (oldId && arr(beforeRosters).some(roster => String(roster?.id || '').trim() === oldId)) return false;
+  // Stale IDs may not be shared with another member, and the target ID may not already
+  // be linked to a different member.
+  if (oldId && arr(beforeMembers).some(member => String(member?.id || '') !== String(oldMember.id || '') && String(member?.trackerRosterId || '').trim() === oldId)) return false;
+  if (arr(beforeMembers).some(member => String(member?.id || '') !== String(oldMember.id || '') && String(member?.trackerRosterId || '').trim() === newId)) return false;
+
+  const oldNameRosters = arr(beforeRosters).filter(roster => key(roster?.name) === key(oldMember.name));
+  if (oldNameRosters.length > 1) return false;
+  if (oldNameRosters.length === 1 && String(oldNameRosters[0]?.id || '').trim() !== newId) return false;
+
+  const targetById = arr(afterRosters).filter(roster => String(roster?.id || '').trim() === newId);
+  const targetByName = arr(afterRosters).filter(roster => key(roster?.name) === key(newMember.name));
+  if (targetById.length !== 1 || targetByName.length !== 1 || targetById[0] !== targetByName[0]) return false;
+
+  // If the target ID existed before, it must already have represented this same owner.
+  const priorTarget = arr(beforeRosters).filter(roster => String(roster?.id || '').trim() === newId);
+  if (priorTarget.length > 1 || (priorTarget.length === 1 && key(priorTarget[0]?.name) !== key(oldMember.name))) return false;
+  return true;
+}
+
+/**
  * Repair duplicate links created when the bootstrap admin was represented as both an
  * administrator pseudo-owner and a personal owner. Preserve every roster and character;
  * retain the verified Discord ID only on the configured personal owner (Cho by default).
@@ -347,8 +383,9 @@ export function registrationWriteViolation(previousRecord, nextRecord, session, 
     if (change.oldMember && change.newMember && (change.oldMember.isBootstrapPersonalOwner === true) !== (change.newMember.isBootstrapPersonalOwner === true)) {
       return 'The bootstrap personal-owner link is administrator-managed.';
     }
-    if (change.oldMember && change.newMember && String(change.oldMember.trackerRosterId || '') !== String(change.newMember.trackerRosterId || '')) {
-      return 'Tracker roster links are administrator-managed. Ask an administrator to repair your roster link if it is incorrect.';
+    if (change.oldMember && change.newMember && String(change.oldMember.trackerRosterId || '') !== String(change.newMember.trackerRosterId || '') &&
+        !isSafeSelfServiceRosterLinkRepair(change, beforeMembers, beforeRosters, afterRosters)) {
+      return 'Tracker roster links are administrator-managed unless a missing or stale link can be uniquely repaired to your own roster.';
     }
   }
 

@@ -18,7 +18,7 @@ This is an R01-derived fallback package for the existing Pantheon Tools Cloudfla
 
 ## Compatibility and data safety
 
-- The user-facing `version.json` release, HTML title, and application marker remain `v1.7.0-r01`. The internal auto-update build is `1.7.0-r05`, with unique deployment ID `pt-1.7.0-r05-20261226-0731`. An already-open R01 page recognizes the higher internal build and updates without changing the visible release label.
+- The user-facing `version.json` release, HTML title, and application marker remain `v1.7.0-r01`. The internal auto-update build is `1.7.0-r06`, with unique deployment ID `pt-1.7.0-r06-20261226-0912`. An already-open R01 page recognizes the higher internal build and updates without changing the visible release label.
 - `schema.sql` is retained unchanged from the R01 package. The added full-invalidation revision uses the existing storage metadata/change-journal tables; it does not add a migration or require manual SQL.
 - Existing D1 rows, Tracker records, owner links, sessions, OAuth configuration, and browser storage are retained.
 - There are no `DROP TABLE`, `DROP INDEX`, data resets, or bulk backfills.
@@ -33,3 +33,5 @@ Cloudflare Cache API entries are data-centre-local, not a single globally shared
 
 ## Weekly archive sync correction (r05)
 A regular member's stale full-record snapshot can omit an archive week that is still committed in D1. The API now restores omitted committed weeks before evaluating member authorization; this prevents an accidental whole-week deletion from being rejected as an administrator-only archive removal. Actual pruning/deletion remains administrator-only. The API's character-progress preservation now uses the same registered-character projection as the authorization guard, including a uniquely linked Tracker roster and the safe unique owner-name fallback for stale roster IDs. Other members' archive rows remain unchanged. No D1 schema changes or manual SQL are required.
+
+- **Self-service character registration:** Members can add/remove characters for their own authenticated Member Roster ID outside Admin Mode. A missing or stale Tracker roster link can be repaired only to one unique roster matching their own owner name; valid links and other members' rosters cannot be reassigned.
